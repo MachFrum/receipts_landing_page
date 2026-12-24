@@ -7,11 +7,24 @@
   --text-secondary: #3e424b;
   --text-muted: #6b707b;
   --brand-seal: #8c2d19;
+  --brand-seal-rim: #641e10;
+  --brand-seal-ivory: #fdfbf7;
   --border-main: #ddd6c8;
+  --border-subtle: #e7e1d6;
+  --border-strong: #1e2128;
   --verdict-supported: #1f6b45;
   --verdict-contradicted: #8c2d19;
   --verdict-missing: #9a6314;
   --verdict-unverified: #4d5562;
+  --verdict-recordonly: #0d5c63;
+  --h1-scale: 1;
+  --motion-scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
 }
 
 @layer base {
