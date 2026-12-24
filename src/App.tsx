@@ -1,172 +1,212 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  LANDING_COPY,
+  COUNTY_LOOKUP_CELLS,
+  PAYSLIP_RATES,
   SPECIMEN_RECEIPTS,
-  STARTER_CLAIMS,
-  type Verdict,
+  type StarterClaim,
 } from './data/landingFixtures';
+import {
+  StudioBar,
+  type StudioTweaks,
+  type TakeId,
+} from './components/StudioBar';
+import { TakeBroadside, type TakeViewProps } from './components/takes/TakeBroadside';
+import { TakeDocket } from './components/takes/TakeDocket';
+import { TakeSpecimen } from './components/takes/TakeSpecimen';
+import {
+  detectNativeSaveData,
+  detectPrefersReducedMotion,
+  matchQueryToSpecimen,
+} from './utils/civicMath';
+import { playStampThud } from './utils/deskAudio';
 
-const VERDICT_COLOR_VAR: Record<Verdict, string> = {
-  Supported: 'var(--verdict-supported)',
-  Contradicted: 'var(--verdict-contradicted)',
-  'Missing Context': 'var(--verdict-missing)',
-  Unverified: 'var(--verdict-unverified)',
-  'On the Record': 'var(--verdict-recordonly)',
-};
+const CHECKS_STORAGE_KEY = 'kenya_receipts_demo_checks_v1';
+const INITIAL_FREE_CHECKS = 3;
+
+function readInitialChecks(): number {
+  if (typeof window === 'undefined') return INITIAL_FREE_CHECKS;
+  try {
+    const raw = window.sessionStorage.getItem(CHECKS_STORAGE_KEY);
+    if (raw === null) return INITIAL_FREE_CHECKS;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return INITIAL_FREE_CHECKS;
+    return Math.max(0, Math.min(INITIAL_FREE_CHECKS, Math.floor(parsed)));
+  } catch {
+    return INITIAL_FREE_CHECKS;
+  }
+}
 
 export function App() {
+  const [activeTake, setActiveTake] = useState<TakeId>('A');
   const [claimText, setClaimText] = useState('');
-  const [activeId, setActiveId] = useState(SPECIMEN_RECEIPTS[0].id);
+  const [activeSpecimenId, setActiveSpecimenId] = useState<string>(SPECIMEN_RECEIPTS[0].id);
+  const [submittedCustomClaim, setSubmittedCustomClaim] = useState<string | null>(null);
+  const [selectedCounty, setSelectedCounty] = useState<string>(COUNTY_LOOKUP_CELLS[0].county);
+  const [grossSalaryKes, setGrossSalaryKes] = useState<number>(PAYSLIP_RATES.defaultGrossKes);
+  const [animKey, setAnimKey] = useState<number>(1);
+  const [checksRemaining, setChecksRemaining] = useState<number>(readInitialChecks);
 
-  const activeSpecimen =
-    SPECIMEN_RECEIPTS.find((item) => item.id === activeId) ?? SPECIMEN_RECEIPTS[0];
-  const verdictColor = VERDICT_COLOR_VAR[activeSpecimen.verdict];
+  const [nativeSaveData] = useState<boolean>(() => detectNativeSaveData());
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => detectPrefersReducedMotion());
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = claimText.trim().toLowerCase();
-    if (!q) return;
-    if (q.includes('salary') || q.includes('sha') || q.includes('paye') || q.includes('85')) {
-      setActiveId('compute-payslip-85k');
-    } else if (q.includes('county') || q.includes('nairobi') || q.includes('budget')) {
-      setActiveId('lookup-county-cob');
-    } else if (q.includes('debt') || q.includes('40%') || q.includes('revenue')) {
-      setActiveId('check-debt-service');
-    } else {
-      setActiveId('abstain-unverified');
+  const [tweaks, setTweaks] = useState<StudioTweaks>({
+    paperWarmth: '#FBF9F5',
+    ruleWeight: '1px',
+    h1Scale: 1,
+    motionSpeed: 1,
+    saveDataSim: false,
+    soundEnabled: false,
+  });
+
+  // Listen to prefers-reduced-motion changes live
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const saveDataActive = nativeSaveData || tweaks.saveDataSim || reducedMotion;
+
+  // Apply live Dev Tweaks CSS custom properties to document root
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--bg-canvas', tweaks.paperWarmth);
+    root.style.setProperty(
+      '--bg-surface',
+      tweaks.paperWarmth === '#FFFFFF'
+        ? '#F5F4F0'
+        : tweaks.paperWarmth === '#F7F3EA'
+          ? '#EDE6D8'
+          : '#F4EFE6',
+    );
+    root.style.setProperty('--rule-weight', tweaks.ruleWeight);
+    root.style.setProperty('--h1-scale', String(tweaks.h1Scale));
+    root.style.setProperty(
+      '--motion-scale',
+      saveDataActive ? '0' : String(tweaks.motionSpeed),
+    );
+    root.setAttribute('data-save-data', saveDataActive ? 'true' : 'false');
+  }, [tweaks, saveDataActive]);
+
+  // Persist demo checks count in sessionStorage
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(CHECKS_STORAGE_KEY, String(checksRemaining));
+    } catch {
+      // Ignore storage failures in restricted browsing modes
     }
+  }, [checksRemaining]);
+
+  const activeSpecimen = useMemo(
+    () => SPECIMEN_RECEIPTS.find((item) => item.id === activeSpecimenId) ?? SPECIMEN_RECEIPTS[0],
+    [activeSpecimenId],
+  );
+
+  const triggerStampFeedback = useCallback(
+    (specimenId: string) => {
+      setAnimKey((k) => k + 1);
+      if (
+        tweaks.soundEnabled &&
+        !saveDataActive &&
+        (specimenId === 'check-debt-service' || specimenId === 'abstain-unverified')
+      ) {
+        playStampThud();
+      }
+    },
+    [tweaks.soundEnabled, saveDataActive],
+  );
+
+  const decrementChecks = useCallback(() => {
+    setChecksRemaining((prev) => (prev > 0 ? prev - 1 : 0));
+  }, []);
+
+  const handleResetChecks = useCallback(() => {
+    setChecksRemaining(INITIAL_FREE_CHECKS);
+  }, []);
+
+  const handleSelectSpecimen = useCallback(
+    (specimenId: string) => {
+      setActiveSpecimenId(specimenId);
+      setSubmittedCustomClaim(null);
+      triggerStampFeedback(specimenId);
+    },
+    [triggerStampFeedback],
+  );
+
+  const handleSelectStarter = useCallback(
+    (starter: StarterClaim) => {
+      setClaimText(starter.label);
+      setActiveSpecimenId(starter.specimenId);
+      setSubmittedCustomClaim(
+        starter.specimenId === 'abstain-unverified' ? starter.label : null,
+      );
+      if (starter.specimenId === 'lookup-county-cob') {
+        setSelectedCounty('Nairobi');
+      }
+      if (starter.specimenId === 'compute-payslip-85k') {
+        setGrossSalaryKes(PAYSLIP_RATES.defaultGrossKes);
+      }
+      decrementChecks();
+      triggerStampFeedback(starter.specimenId);
+    },
+    [decrementChecks, triggerStampFeedback],
+  );
+
+  const handleSubmitClaim = useCallback(
+    (rawQuery: string) => {
+      const match = matchQueryToSpecimen(rawQuery);
+      setActiveSpecimenId(match.specimenId);
+      setSubmittedCustomClaim(
+        match.specimenId === 'abstain-unverified' ? match.customClaim ?? rawQuery.trim() : null,
+      );
+      if (match.countyName) {
+        setSelectedCounty(match.countyName);
+      }
+      if (match.parsedGrossKes) {
+        setGrossSalaryKes(match.parsedGrossKes);
+      }
+      decrementChecks();
+      triggerStampFeedback(match.specimenId);
+    },
+    [decrementChecks, triggerStampFeedback],
+  );
+
+  const handleChangeTweaks = useCallback((partial: Partial<StudioTweaks>) => {
+    setTweaks((prev) => ({ ...prev, ...partial }));
+  }, []);
+
+  const sharedProps: TakeViewProps = {
+    claimText,
+    onClaimTextChange: setClaimText,
+    onSubmitClaim: handleSubmitClaim,
+    onSelectStarter: handleSelectStarter,
+    activeSpecimen,
+    submittedCustomClaim,
+    animKey,
+    selectedCounty,
+    onSelectCounty: setSelectedCounty,
+    grossSalaryKes,
+    onGrossSalaryChange: setGrossSalaryKes,
+    onSelectSpecimen: handleSelectSpecimen,
+    checksRemaining,
+    onResetChecks: handleResetChecks,
+    saveDataActive,
   };
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="border-t-[3px] border-b border-[var(--border-strong)] px-6 py-4">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="font-mono-tech text-xs font-semibold uppercase tracking-[0.14em] text-[var(--brand-seal)]">
-              {LANDING_COPY.deskKicker}
-            </p>
-            <p className="font-mono-tech text-[11px] text-[var(--text-muted)]">
-              {LANDING_COPY.editionLine}
-            </p>
-          </div>
-          <span className="font-mono-tech border border-[var(--border-main)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
-            {LANDING_COPY.openTryBadge}
-          </span>
-        </div>
-      </header>
+      {activeTake === 'A' && <TakeBroadside {...sharedProps} />}
+      {activeTake === 'B' && <TakeDocket {...sharedProps} />}
+      {activeTake === 'C' && <TakeSpecimen {...sharedProps} />}
 
-      <main className="mx-auto grid max-w-6xl gap-10 px-6 py-12 lg:grid-cols-12">
-        <section className="space-y-6 lg:col-span-7">
-          <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl">
-            {LANDING_COPY.headline}
-          </h1>
-          <p className="max-w-[58ch] font-body text-lg leading-relaxed text-[var(--text-secondary)]">
-            {LANDING_COPY.subLine}
-          </p>
-
-          <form onSubmit={handleSubmit} className="space-y-3 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
-            <label htmlFor="claim-input" className="sr-only">
-              {LANDING_COPY.askLabel}
-            </label>
-            <textarea
-              id="claim-input"
-              rows={2}
-              value={claimText}
-              onChange={(e) => setClaimText(e.target.value)}
-              placeholder={LANDING_COPY.askPlaceholder}
-              className="w-full resize-none border border-[var(--border-main)] bg-[var(--bg-canvas)] p-3 font-body text-base focus:border-[var(--brand-seal)] focus:outline-none"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="submit"
-                className="min-h-[44px] bg-[var(--brand-seal)] px-5 py-2.5 font-mono-tech text-xs font-semibold uppercase tracking-[0.1em] text-[var(--brand-seal-ivory)] transition-opacity hover:opacity-90"
-              >
-                {LANDING_COPY.askSubmit}
-              </button>
-              <span className="font-mono-tech text-xs text-[var(--text-muted)]">
-                {LANDING_COPY.structuralTruth}
-              </span>
-            </div>
-          </form>
-
-          <div className="flex flex-wrap gap-2">
-            {STARTER_CLAIMS.map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                onClick={() => {
-                  setClaimText(sample.label);
-                  setActiveId(sample.specimenId);
-                }}
-                className="min-h-[44px] border border-[var(--border-main)] bg-[var(--bg-canvas)] px-3 py-2 text-left font-body text-xs text-[var(--text-secondary)] hover:border-[var(--text-primary)]"
-              >
-                <span className="font-mono-tech mr-1.5 font-semibold uppercase text-[var(--text-primary)]">
-                  {sample.mode}:
-                </span>
-                {sample.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="lg:col-span-5">
-          <div className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6">
-            <div className="mb-4 flex flex-wrap gap-1.5 border-b border-[var(--border-main)] pb-3">
-              {SPECIMEN_RECEIPTS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveId(item.id)}
-                  className={`min-h-[44px] border px-3 py-1.5 font-mono-tech text-xs ${
-                    item.id === activeSpecimen.id
-                      ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                      : 'border-[var(--border-main)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {item.mode}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-tech text-xs text-[var(--text-muted)]">
-                  {activeSpecimen.speakerMeta}
-                </span>
-                <span
-                  style={{ borderColor: verdictColor, color: verdictColor }}
-                  className="font-mono-tech border px-2 py-0.5 text-[11px] font-semibold uppercase"
-                >
-                  {activeSpecimen.verdict}
-                </span>
-              </div>
-
-              <p className="font-display text-xl font-semibold leading-snug">
-                “{activeSpecimen.claim}”
-              </p>
-
-              {activeSpecimen.tapeLines && (
-                <pre className="font-mono-tech overflow-x-auto border border-[var(--border-main)] bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed">
-                  {activeSpecimen.tapeLines.join('\n')}
-                </pre>
-              )}
-
-              <details open className="border-t border-[var(--border-main)] pt-3">
-                <summary className="cursor-pointer font-mono-tech text-xs font-semibold text-[var(--text-primary)]">
-                  {activeSpecimen.sourceTitle} · {activeSpecimen.pageAnchor}
-                </summary>
-                <blockquote className="mt-2 border-l-2 border-[var(--border-main)] pl-3 font-body text-sm text-[var(--text-secondary)]">
-                  “{activeSpecimen.quote}”
-                </blockquote>
-              </details>
-
-              <p className="font-body text-sm text-[var(--text-secondary)]">
-                {activeSpecimen.verdictSummary}
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
+      <StudioBar
+        activeTake={activeTake}
+        onSelectTake={setActiveTake}
+        tweaks={tweaks}
+        onChangeTweaks={handleChangeTweaks}
+      />
     </div>
   );
 }

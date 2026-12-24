@@ -19,6 +19,10 @@
   --verdict-recordonly: #0d5c63;
   --h1-scale: 1;
   --motion-scale: 1;
+  --rule-weight: 1px;
+  --paper-lamp-x: 50%;
+  --paper-lamp-y: 35%;
+  --lamp-opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -28,10 +32,27 @@
 }
 
 @layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
+
   body {
     font-family: "Newsreader", Georgia, serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
   }
 }
 
@@ -46,4 +67,248 @@
 .font-mono-tech {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+.desk-rule {
+  border-color: var(--border-main);
+  border-width: var(--rule-weight);
+}
+
+.desk-rule-b {
+  border-bottom: var(--rule-weight) solid var(--border-main);
+}
+
+.desk-rule-t {
+  border-top: var(--rule-weight) solid var(--border-main);
+}
+
+.desk-rule-r {
+  border-right: var(--rule-weight) solid var(--border-main);
+}
+
+.masthead-double-rule {
+  border-top: 3px solid var(--border-strong);
+  border-bottom: var(--rule-weight) solid var(--border-strong);
+  position: relative;
+}
+
+.masthead-double-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background-color: var(--border-main);
+  pointer-events: none;
+}
+
+.hero-headline-scaled {
+  font-size: calc(clamp(2.25rem, 4.4vw, 3.85rem) * var(--h1-scale));
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.hero-headline-docket {
+  font-size: calc(clamp(2rem, 3.6vw, 3.25rem) * var(--h1-scale));
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+/* Native redline SVG stroke draw (250ms * --motion-scale) */
+@keyframes redline-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.redline-stroke-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: redline-draw calc(250ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Damped-spring verdict stamp landing */
+@keyframes stamp-settle {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-6deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.97) rotate(-1.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+
+.verdict-stamp-animated {
+  animation: stamp-settle calc(340ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center center;
+}
+
+/* Crisp subtle receipt arrival */
+@keyframes receipt-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.receipt-enter {
+  animation: receipt-enter calc(200ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle desktop-only Paper-Lamp sheen & <= 1.2deg tilt */
+.paper-lamp-surface {
+  position: relative;
+  transition: transform calc(180ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.paper-lamp-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity calc(180ms * var(--motion-scale)) ease-out;
+  background: radial-gradient(
+    420px circle at var(--paper-lamp-x) var(--paper-lamp-y),
+    rgba(140, 45, 25, 0.07),
+    transparent 65%
+  );
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .paper-lamp-surface:hover .paper-lamp-overlay {
+    opacity: var(--lamp-opacity, 1);
+  }
+}
+
+/* Custom minimal range slider (Archival hairline aesthetic) */
+input[type="range"].civic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].civic-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--border-strong);
+}
+
+input[type="range"].civic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -9px;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-canvas);
+  border-radius: 1px;
+}
+
+input[type="range"].civic-slider::-moz-range-track {
+  height: 2px;
+  background: var(--border-strong);
+}
+
+input[type="range"].civic-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-canvas);
+  border-radius: 1px;
+}
+
+/* Native <details> summary reset */
+summary.civic-summary {
+  list-style: none;
+}
+summary.civic-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Pure CSS view() scroll depth gated safely */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes ledger-depth-in {
+      from {
+        opacity: 0.72;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .scroll-depth-ledger {
+      animation: ledger-depth-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+
+/* Save-data / reduced motion complete static degradation */
+@media (prefers-reduced-motion: reduce) {
+  .redline-stroke-path,
+  .verdict-stamp-animated,
+  .receipt-enter,
+  .scroll-depth-ledger {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .paper-lamp-surface {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .paper-lamp-overlay {
+    display: none !important;
+  }
+}
+
+html[data-save-data="true"] .redline-stroke-path,
+html[data-save-data="true"] .verdict-stamp-animated,
+html[data-save-data="true"] .receipt-enter,
+html[data-save-data="true"] .scroll-depth-ledger {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  stroke-dashoffset: 0 !important;
+}
+
+html[data-save-data="true"] .paper-lamp-surface {
+  transform: none !important;
+  transition: none !important;
+}
+
+html[data-save-data="true"] .paper-lamp-overlay {
+  display: none !important;
+}
+
+/* Hide scrollbars cleanly on mobile horizontal strip when needed */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

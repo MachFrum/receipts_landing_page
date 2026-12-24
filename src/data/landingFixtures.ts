@@ -43,6 +43,12 @@ export interface CountyLookupCell {
   quote: string;
 }
 
+export interface PayeBand {
+  label: string;
+  limitKes: number;
+  rate: number;
+}
+
 export const PAYSLIP_RATES = {
   defaultGrossKes: 85000,
   minGrossKes: 25000,
@@ -51,30 +57,46 @@ export const PAYSLIP_RATES = {
   shaRate: 0.0275,
   housingLevyRate: 0.015,
   personalReliefKes: 2400,
-  nssfTier1CapKes: 7000,
-  nssfTier2CapKes: 36000,
+  nssfTier1CapKes: 9000,
+  nssfTier2CapKes: 108000,
   nssfRate: 0.06,
-  sourceTitle: 'Kenya Income Tax Act (Cap. 470) · SHA Regulations 2024 · Affordable Housing Act 2024',
+  effectiveLabel: 'Feb 2026 NSSF Year 4 · Tax Laws (Amendment) Act 2024',
+  sourceTitle:
+    'Kenya Income Tax Act (Cap. 470) · NSSF Act Year 4 (Feb 2026) · SHA Regulations 2024 · Affordable Housing Act 2024',
   pageAnchor: '#page=11',
 } as const;
 
+export const PAYE_BANDS: PayeBand[] = [
+  { label: 'First KES 24,000', limitKes: 24000, rate: 0.1 },
+  { label: 'Next KES 8,333', limitKes: 8333, rate: 0.25 },
+  { label: 'Next KES 467,667', limitKes: 467667, rate: 0.3 },
+  { label: 'Next KES 300,000', limitKes: 300000, rate: 0.325 },
+  { label: 'Above KES 800,000', limitKes: Infinity, rate: 0.35 },
+];
+
 export const LANDING_COPY = {
   deskKicker: "Kenya's Civic Evidence Desk",
-  editionLine: 'Primary Records · Hansard · Kenya Gazette · Auditor-General · Controller of Budget · Kenya Law',
+  editionLine:
+    'Primary Records · Hansard · Kenya Gazette · Auditor-General · Controller of Budget · Kenya Law',
   headline: "Ask Kenya's public record. Get the receipt.",
   subLine:
     "The number, the exact page, and the missing piece — straight from Kenya's official record.",
-  structuralTruth: 'Every quote shown is checked to exist on the cited official page.',
+  sandboxLabel: 'Sample Receipts (UI Sandbox)',
+  sandboxNotice:
+    'Demo mode uses sample fiscal fixtures. Queries outside the four samples honestly fall back to Not in the Record.',
+  structuralTruth:
+    'Sample Receipts (UI Sandbox) · Illustrative citations modeled on official Kenyan record formats.',
   askLabel: 'Check a public claim',
   askPlaceholder: 'Paste a speech quote, county budget figure, or payslip question…',
   askSubmit: 'Check this claim',
   openTryBadge: '3 free checks daily · No login required',
   howItWorks: [
     'Submit a Kenyan public claim in English or Kiswahili.',
-    'We search primary official records (Hansard, Kenya Gazette, OAG, COB, Kenya Law).',
-    'Every verdict rests on verbatim quotes with exact #page=N citations.',
+    'Matched against primary record formats (Hansard, Kenya Gazette, OAG, COB, Kenya Law).',
+    'Every verdict pairs structured arithmetic or a source quote with an explicit page anchor — or abstains.',
   ],
-  footerNote: 'Receipts checks claims against primary Kenyan records with verifiable citations.',
+  footerNote:
+    'Sample Receipts (UI Sandbox) demonstrates Kenya Receipts verification layouts across illustrative Kenyan fiscal and statutory records.',
 } as const;
 
 export const STARTER_CLAIMS: StarterClaim[] = [
@@ -193,25 +215,26 @@ export const SPECIMEN_RECEIPTS: SpecimenReceipt[] = [
   {
     id: 'compute-payslip-85k',
     mode: 'Compute',
-    verdict: 'Supported',
+    verdict: 'On the Record',
     claim:
-      'Statutory deductions on a KES 85,000 Kenyan gross salary include SHA (2.75%), Housing Levy (1.5%), NSSF, and PAYE.',
+      'Statutory deductions on a KES 85,000 Kenyan gross salary include NSSF (Year 4), SHA (2.75%), Housing Levy (1.5%), and PAYE.',
     speakerMeta: 'Everyday Money · Deterministic Statutory Tape',
     sourceTitle: PAYSLIP_RATES.sourceTitle,
-    docCode: 'KRA-SHA-2024',
+    docCode: 'KRA-NSSF4-2026',
     pageAnchor: PAYSLIP_RATES.pageAnchor,
     quote:
-      'Contributions to the Social Health Insurance Fund shall be 2.75% of gross monthly income, alongside the 1.5% Affordable Housing Levy and graduated PAYE bands after personal relief of KES 2,400.',
+      'Under NSSF Year 4 (Feb 2026: Tier I KES 9,000, Tier II KES 108,000 at 6%), Social Health Insurance is 2.75% of gross pay and Affordable Housing Levy is 1.5%. All three statutory deductions reduce taxable income before progressive PAYE bands and KES 2,400 personal relief.',
     verdictSummary:
-      'Computed deterministically in plain arithmetic from current Kenyan statutory rates — never guessed by an AI.',
-    dateStr: 'Kenya Statutory',
+      'Computed deterministically in plain arithmetic from current Kenyan statutory rates — placed on the record without editorializing.',
+    dateStr: 'Feb 2026 Rates',
     tapeLines: [
       'GROSS_PAY        = KES 85,000.00',
+      'NSSF (TIER I+II) = KES  5,100.00',
       'SHA (2.75%)      = KES  2,337.50',
       'HOUSING (1.50%)  = KES  1,275.00',
-      'NSSF (TIER I+II) = KES  2,160.00',
-      'PAYE (NET RELIEF)= KES 16,620.85',
-      'EST_NET_PAY      = KES 62,606.65',
+      'TAXABLE_PAY      = KES 76,287.50',
+      'PAYE (NET RELIEF)= KES 15,269.60',
+      'NET_PAY          = KES 61,017.90',
     ],
   },
   {
@@ -238,11 +261,11 @@ export const SPECIMEN_RECEIPTS: SpecimenReceipt[] = [
     speakerMeta: 'Unpublished correspondence claim',
     sourceTitle: 'No matching public record in OAG, COB, Hansard, or Kenya Gazette',
     docCode: 'ABSTAIN-00',
-    pageAnchor: 'Abstained',
+    pageAnchor: 'No archived record cited',
     quote:
       'Receipts does not guess or extrapolate from unarchived private correspondence.',
     verdictSummary:
-      'Abstained honestly: no primary Kenyan public record in the indexed corpus supports or contradicts this claim.',
+      'Abstained honestly: no primary Kenyan public record in the sample sandbox supports or contradicts this claim.',
     dateStr: 'Abstention',
   },
 ];
