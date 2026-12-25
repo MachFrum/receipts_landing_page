@@ -1,8 +1,13 @@
-// Curated, primary-source-verified Kenyan landing-page specimens.
+// Curated, primary-source-verified Kenyan landing-page specimens and statutory rates.
 // Every quote and #page=N anchor is verified directly against official PDFs in the
 // Kenya Receipts corpus (zero named politicians; institutional/fiscal/statutory only).
 
-import type { Verdict } from './landingFixtures';
+export type Verdict =
+  | 'Supported'
+  | 'Contradicted'
+  | 'Missing Context'
+  | 'Unverified'
+  | 'On the Record';
 
 export interface HighlightRectPct {
   /** Percentage coordinates (0–100) relative to the cropped PDF proof image */
@@ -16,6 +21,7 @@ export interface RealHeroSpecimen {
   id: string;
   tabLabel: string;
   verdict: Verdict;
+  stampAngleDeg: number;
   claim: string;
   redlineSpan?: string;
   speakerMeta: string;
@@ -25,9 +31,12 @@ export interface RealHeroSpecimen {
   printedPageLabel: string;
   verbatimQuote: string;
   verdictSummary: string;
+  secondaryCitationNote?: string;
   dateStr: string;
   proofCropUrl: string;
   proofCropAlt: string;
+  proofCropWidth: number;
+  proofCropHeight: number;
   highlightRects: HighlightRectPct[];
   tapeLines?: string[];
 }
@@ -42,11 +51,50 @@ export interface RealAbstentionSpecimen {
   closestRecordNote: string;
 }
 
+export interface PayeBand {
+  label: string;
+  limitKes: number;
+  rate: number;
+}
+
+export const PAYSLIP_RATES = {
+  defaultGrossKes: 85000,
+  minGrossKes: 25000,
+  maxGrossKes: 500000,
+  stepKes: 5000,
+  shaRate: 0.0275,
+  housingLevyRate: 0.015,
+  personalReliefKes: 2400,
+  nssfTier1CapKes: 9000,
+  nssfTier2CapKes: 108000,
+  nssfRate: 0.06,
+  effectiveLabel: 'Feb 2026 NSSF Year 4 · Tax Laws (Amendment) Act 2024',
+  sourceTitle:
+    'Kenya Income Tax Act (Cap. 470) · NSSF Act, 2013 (Year 4) · Social Health Insurance Act, 2023 · Affordable Housing Act, 2024',
+} as const;
+
+export const PAYE_BANDS: PayeBand[] = [
+  { label: 'First KES 24,000', limitKes: 24000, rate: 0.1 },
+  { label: 'Next KES 8,333', limitKes: 8333, rate: 0.25 },
+  { label: 'Next KES 467,667', limitKes: 467667, rate: 0.3 },
+  { label: 'Next KES 300,000', limitKes: 300000, rate: 0.325 },
+  { label: 'Above KES 800,000', limitKes: Infinity, rate: 0.35 },
+];
+
+export const OFFICIAL_INDEX_NAMES = [
+  'HANSARD',
+  'KENYA GAZETTE',
+  'OAG',
+  'COB',
+  'KENYA LAW',
+] as const;
+
 export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
   {
     id: 'q24-affordable-housing',
     tabLabel: 'Affordable Housing',
     verdict: 'Contradicted',
+    stampAngleDeg: -0.8,
     claim: 'Government says it builds 200,000 affordable houses every year.',
     redlineSpan: '200,000 affordable houses every year',
     speakerMeta: 'National Housing Development Fund · Public Delivery Claim',
@@ -63,9 +111,12 @@ export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
     proofCropUrl: '/media/proof-crops/q24-oag-housing-p81.webp',
     proofCropAlt:
       'Cropped scan of OAG Report on National Government Funds FY 2024/25, Section 227: Performance on Delivery of Affordable Houses',
+    proofCropWidth: 1003,
+    proofCropHeight: 393,
+    // Tightened to lines 8–9 ("underperformed on delivery… with only 3,611 / units having been completed.")
     highlightRects: [
-      { top: 65, left: 3, width: 94, height: 11 },
-      { top: 75, left: 3, width: 34, height: 9 },
+      { top: 62.5, left: 2.8, width: 94.4, height: 8.2 },
+      { top: 70.6, left: 2.8, width: 31.2, height: 7.4 },
     ],
     tapeLines: [
       'ANNUAL_TARGET    = 200,000 units / year (4th MTP)',
@@ -77,6 +128,7 @@ export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
     id: 'q23-nairobi-osr',
     tabLabel: 'Nairobi Revenue',
     verdict: 'Missing Context',
+    stampAngleDeg: 1.1,
     claim: 'Nairobi City County collected Kshs. 10.56 billion in own-source revenue in FY 2022/23.',
     redlineSpan: 'collected Kshs. 10.56 billion',
     speakerMeta: 'County Governments Revenue Funds · OAG Summary Table 4',
@@ -88,12 +140,16 @@ export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
     verbatimQuote:
       'Nairobi City — Budgeted Amounts: Kshs. 18,277,834,347 · Actual Amounts: Kshs. 10,561,592,493 · Shortfall: Kshs. 7,716,241,854 (42%).',
     verdictSummary:
-      'The Kshs. 10.56B collection figure matches OAG Table 4, but omits that Nairobi fell Kshs. 7.72B (42%) short of its Kshs. 18.28B own-source revenue budget — and received an adverse audit opinion (#page=229).',
+      'The Kshs. 10.56B collection figure matches OAG Table 4, but omits that Nairobi fell Kshs. 7.72B (42%) short of its Kshs. 18.28B own-source revenue budget.',
+    secondaryCitationNote:
+      'Separate secondary finding in the same OAG volume: Nairobi City received an adverse audit opinion (#page=229 — not shown in the Table 4 crop above).',
     dateStr: 'OAG FY 2022/23',
     proofCropUrl: '/media/proof-crops/q23-oag-nairobi-osr-p20.webp',
     proofCropAlt:
       'Cropped scan of OAG County Governments Revenue Funds FY 2022/23 Table 4 showing Nairobi City budgeted vs actual own-source revenue',
-    highlightRects: [{ top: 31, left: 3, width: 94, height: 7.5 }],
+    proofCropWidth: 1003,
+    proofCropHeight: 495,
+    highlightRects: [{ top: 30.8, left: 3.3, width: 93.4, height: 6.9 }],
     tapeLines: [
       'BUDGETED_OSR = KES 18,277,834,347',
       'ACTUAL_OSR   = KES 10,561,592,493',
@@ -104,6 +160,7 @@ export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
     id: 'q11-epra-fuel-charge',
     tabLabel: 'EPRA Electricity',
     verdict: 'Supported',
+    stampAngleDeg: -0.5,
     claim:
       'EPRA set the Fuel Energy Cost Charge at +342 Kenya cents per kWh for December 2025 meter readings.',
     speakerMeta: 'Kenya Gazette Notice No. 19128 · Energy & Petroleum Regulatory Authority',
@@ -119,7 +176,10 @@ export const REAL_HERO_SPECIMENS: RealHeroSpecimen[] = [
     proofCropUrl: '/media/proof-crops/q11-gazette-epra-p27.webp',
     proofCropAlt:
       'Cropped scan of Kenya Gazette Vol. CXXVII No. 266 Gazette Notice No. 19128 setting EPRA Fuel Energy Cost Charge at Plus 342 Kenya cents per kWh',
-    highlightRects: [{ top: 39, left: 3, width: 94, height: 9 }],
+    proofCropWidth: 1023,
+    proofCropHeight: 396,
+    // Tightened to the exact "+342 Kenya cents per kWh… December 2025" line
+    highlightRects: [{ top: 41.2, left: 2.8, width: 94.4, height: 6.4 }],
   },
 ];
 
@@ -131,7 +191,7 @@ export const REAL_ABSTENTION_SPECIMENS: RealAbstentionSpecimen[] = [
     query: 'What fuel energy cost charge did EPRA set for January 2026?',
     whyAbstained:
       'Zero primary matches for January 2026. The indexed Kenya Gazette volume holds December 2025 (Gazette Notice No. 19128) only — Receipts refuses to extrapolate forward.',
-    checkedSources: ['HANSARD', 'KENYA GAZETTE', 'OAG', 'COB', 'KENYA LAW'],
+    checkedSources: [...OFFICIAL_INDEX_NAMES],
     closestRecordNote: 'Latest indexed EPRA notice: December 2025 (GN 19128, #page=27).',
   },
   {
@@ -141,7 +201,7 @@ export const REAL_ABSTENTION_SPECIMENS: RealAbstentionSpecimen[] = [
     query: 'How much own-source revenue did Nairobi City County collect in FY 2023/24?',
     whyAbstained:
       'Zero audited primary matches for FY 2023/24 in the current OAG index. Audited county revenue figures on file cover FY 2022/23 only.',
-    checkedSources: ['HANSARD', 'KENYA GAZETTE', 'OAG', 'COB', 'KENYA LAW'],
+    checkedSources: [...OFFICIAL_INDEX_NAMES],
     closestRecordNote: 'Latest audited OAG county revenue report on file: FY 2022/23 (#page=20).',
   },
   {
@@ -152,7 +212,7 @@ export const REAL_ABSTENTION_SPECIMENS: RealAbstentionSpecimen[] = [
       'Wabunge wangapi walipiga kura kupitisha Sexual Offences Amendment Bill tarehe 30 Septemba?',
     whyAbstained:
       'Zero vote tally recorded in the indexed Hansard. Debate was interrupted during Second Reading with no division tally recorded — Receipts will not invent a count.',
-    checkedSources: ['HANSARD', 'KENYA GAZETTE', 'OAG', 'COB', 'KENYA LAW'],
+    checkedSources: [...OFFICIAL_INDEX_NAMES],
     closestRecordNote: 'Hansard record shows interrupted Second Reading debate; no division tally.',
   },
 ];

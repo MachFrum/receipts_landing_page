@@ -17,12 +17,6 @@
   --verdict-missing: #9a6314;
   --verdict-unverified: #4d5562;
   --verdict-recordonly: #0d5c63;
-  --h1-scale: 1;
-  --motion-scale: 1;
-  --rule-weight: 1px;
-  --paper-lamp-x: 50%;
-  --paper-lamp-y: 35%;
-  --lamp-opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -36,12 +30,19 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     overflow-x: clip;
+    scroll-behavior: smooth;
   }
 
   body {
     font-family: "Newsreader", Georgia, serif;
-    background-color: var(--bg-canvas);
     color: var(--text-primary);
+    background-color: var(--bg-canvas);
+    /* Subtle archival letterpress paper texture (viewport CSS only — Canvas PNG stays flat #FBF9F5) */
+    background-image:
+      radial-gradient(rgba(14, 16, 19, 0.028) 0.65px, transparent 0.65px),
+      radial-gradient(rgba(140, 45, 25, 0.018) 0.65px, transparent 0.65px);
+    background-size: 26px 26px;
+    background-position: 0 0, 13px 13px;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
@@ -49,8 +50,8 @@
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
-  textarea:focus-visible,
-  summary:focus-visible {
+  summary:focus-visible,
+  [role="button"]:focus-visible {
     outline: 2px solid var(--text-primary);
     outline-offset: 2px;
   }
@@ -69,26 +70,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.desk-rule {
-  border-color: var(--border-main);
-  border-width: var(--rule-weight);
-}
-
-.desk-rule-b {
-  border-bottom: var(--rule-weight) solid var(--border-main);
-}
-
-.desk-rule-t {
-  border-top: var(--rule-weight) solid var(--border-main);
-}
-
-.desk-rule-r {
-  border-right: var(--rule-weight) solid var(--border-main);
-}
-
 .masthead-double-rule {
   border-top: 3px solid var(--border-strong);
-  border-bottom: var(--rule-weight) solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
   position: relative;
 }
 
@@ -104,20 +88,24 @@
 }
 
 .hero-headline-scaled {
-  font-size: calc(clamp(2.25rem, 4.4vw, 3.85rem) * var(--h1-scale));
-  line-height: 1.04;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.15rem, 4.35vw, 3.65rem);
+  line-height: 1.05;
+  letter-spacing: -0.024em;
   text-wrap: balance;
 }
 
-.hero-headline-docket {
-  font-size: calc(clamp(2rem, 3.6vw, 3.25rem) * var(--h1-scale));
-  line-height: 1.06;
-  letter-spacing: -0.022em;
-  text-wrap: balance;
+/* Micro-perforated broadside tear edge */
+.perforation-edge {
+  background-image:
+    linear-gradient(135deg, #1e2128 0.5px, transparent 0.5px),
+    radial-gradient(circle at 6px 0px, #fdfbf7 5.5px, transparent 5.6px);
+  background-size: 12px 10px, 12px 10px;
+  background-position: 0 0, 0 0;
+  background-repeat: repeat-x;
+  border-top: 1px solid #1e2128;
 }
 
-/* Native redline SVG stroke draw (250ms * --motion-scale) */
+/* <1s 6-beat proof choreography keyframes */
 @keyframes redline-draw {
   from {
     stroke-dashoffset: 100;
@@ -130,35 +118,13 @@
 .redline-stroke-path {
   stroke-dasharray: 100;
   stroke-dashoffset: 0;
-  animation: redline-draw calc(250ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: redline-draw 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Damped-spring verdict stamp landing */
-@keyframes stamp-settle {
-  0% {
-    opacity: 0;
-    transform: scale(1.18) rotate(-6deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(0.97) rotate(-1.5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-2deg);
-  }
-}
-
-.verdict-stamp-animated {
-  animation: stamp-settle calc(340ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  transform-origin: center center;
-}
-
-/* Crisp subtle receipt arrival */
-@keyframes receipt-enter {
+@keyframes scan-slide {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.45;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -166,37 +132,111 @@
   }
 }
 
-.receipt-enter {
-  animation: receipt-enter calc(200ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.scan-proof-slide {
+  animation: scan-slide 170ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Subtle desktop-only Paper-Lamp sheen & <= 1.2deg tilt */
-.paper-lamp-surface {
-  position: relative;
-  transition: transform calc(180ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
-}
-
-.paper-lamp-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity calc(180ms * var(--motion-scale)) ease-out;
-  background: radial-gradient(
-    420px circle at var(--paper-lamp-x) var(--paper-lamp-y),
-    rgba(140, 45, 25, 0.07),
-    transparent 65%
-  );
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .paper-lamp-surface:hover .paper-lamp-overlay {
-    opacity: var(--lamp-opacity, 1);
+@keyframes highlight-sweep {
+  from {
+    opacity: 0.25;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 
-/* Custom minimal range slider (Archival hairline aesthetic) */
+.highlight-rect-sweep {
+  animation: highlight-sweep 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes thread-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.red-thread-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: thread-draw 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.verdict-stamp-pop {
+  animation: stamp-pop 210ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: left center;
+}
+
+@keyframes card-recoil {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(1.5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.proof-card-recoil {
+  animation: card-recoil 140ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tear-shake {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-2px) rotate(-0.25deg);
+  }
+  70% {
+    transform: translateY(1.5px) rotate(0.2deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+.proof-tear-shake {
+  animation: tear-shake 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes odometer-pop {
+  from {
+    opacity: 0.55;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.odometer-pop {
+  animation: odometer-pop 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Archival hairline range slider */
 input[type="range"].civic-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -213,9 +253,9 @@ input[type="range"].civic-slider::-webkit-slider-runnable-track {
 input[type="range"].civic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
-  margin-top: -9px;
+  width: 22px;
+  height: 22px;
+  margin-top: -10px;
   background: var(--text-primary);
   border: 2px solid var(--bg-canvas);
   border-radius: 1px;
@@ -227,8 +267,8 @@ input[type="range"].civic-slider::-moz-range-track {
 }
 
 input[type="range"].civic-slider::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   background: var(--text-primary);
   border: 2px solid var(--bg-canvas);
   border-radius: 1px;
@@ -242,73 +282,53 @@ summary.civic-summary::-webkit-details-marker {
   display: none;
 }
 
-/* Pure CSS view() scroll depth gated safely */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    @keyframes ledger-depth-in {
-      from {
-        opacity: 0.72;
-        transform: translateY(14px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .scroll-depth-ledger {
-      animation: ledger-depth-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 40%;
-    }
-  }
-}
-
-/* Save-data / reduced motion complete static degradation */
-@media (prefers-reduced-motion: reduce) {
-  .redline-stroke-path,
-  .verdict-stamp-animated,
-  .receipt-enter,
-  .scroll-depth-ledger {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-    stroke-dashoffset: 0 !important;
-  }
-
-  .paper-lamp-surface {
-    transform: none !important;
-    transition: none !important;
-  }
-
-  .paper-lamp-overlay {
-    display: none !important;
-  }
-}
-
-html[data-save-data="true"] .redline-stroke-path,
-html[data-save-data="true"] .verdict-stamp-animated,
-html[data-save-data="true"] .receipt-enter,
-html[data-save-data="true"] .scroll-depth-ledger {
-  animation: none !important;
-  transform: none !important;
-  opacity: 1 !important;
-  stroke-dashoffset: 0 !important;
-}
-
-html[data-save-data="true"] .paper-lamp-surface {
-  transform: none !important;
-  transition: none !important;
-}
-
-html[data-save-data="true"] .paper-lamp-overlay {
-  display: none !important;
-}
-
-/* Hide scrollbars cleanly on mobile horizontal strip when needed */
+/* Hide scrollbars cleanly on mobile horizontal strips */
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Complete static degradation for prefers-reduced-motion & Save-Data */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .redline-stroke-path,
+  .scan-proof-slide,
+  .highlight-rect-sweep,
+  .red-thread-path,
+  .verdict-stamp-pop,
+  .proof-card-recoil,
+  .proof-tear-shake,
+  .odometer-pop {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+html[data-save-data="true"] {
+  scroll-behavior: auto;
+}
+
+html[data-save-data="true"] body {
+  background-image: none;
+}
+
+html[data-save-data="true"] .redline-stroke-path,
+html[data-save-data="true"] .scan-proof-slide,
+html[data-save-data="true"] .highlight-rect-sweep,
+html[data-save-data="true"] .red-thread-path,
+html[data-save-data="true"] .verdict-stamp-pop,
+html[data-save-data="true"] .proof-card-recoil,
+html[data-save-data="true"] .proof-tear-shake,
+html[data-save-data="true"] .odometer-pop {
+  animation: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  stroke-dashoffset: 0 !important;
 }
