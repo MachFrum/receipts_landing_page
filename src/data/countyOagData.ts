@@ -21,6 +21,7 @@ export interface CountyFiscalRecord {
   docId: string;
   pageAnchor: string;
   auditNote?: string;
+  oagPrintedNote?: string;
   cobDevStatus: CountyCobStatus;
 }
 
@@ -319,6 +320,7 @@ export const COUNTY_FISCAL_RECORDS: CountyFiscalRecord[] = [
     "sourceTitle": "OAG Combined Summary Report \u2014 County Governments Revenue Funds (FY 2022/23)",
     "docId": "combined-summary-report-county-governments-revenue-funds-2023-oag",
     "pageAnchor": "#page=19",
+    "oagPrintedNote": "Figures match OAG Table 3 (#page=19) verbatim; the printed OAG table contains a KES 60,000 casting discrepancy between Actual (596,719,790) and Excess (46,779,790).",
     "cobDevStatus": "indexing"
   },
   {
@@ -571,6 +573,7 @@ export const COUNTY_FISCAL_RECORDS: CountyFiscalRecord[] = [
     "sourceTitle": "OAG Combined Summary Report \u2014 County Governments Revenue Funds (FY 2022/23)",
     "docId": "combined-summary-report-county-governments-revenue-funds-2023-oag",
     "pageAnchor": "#page=20",
+    "oagPrintedNote": "Figures match OAG Table 4 (#page=20) verbatim (includes a KES 1 rounding variance in the printed OAG shortfall column).",
     "cobDevStatus": "indexing"
   },
   {

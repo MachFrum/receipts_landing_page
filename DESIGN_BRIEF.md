@@ -44,8 +44,9 @@ It checks public statements against primary Kenyan public records (**Hansard**, 
    - `REAL_HERO_SPECIMENS` (3 real institutional/fiscal specimens covering `Contradicted`, `Missing Context`, and `Supported`, with exact `proofCropUrl` + normalized `highlightRects` over the real document text).
    - `REAL_ABSTENTION_SPECIMENS` (3 real corpus-tested `NOT IN THE RECORD` queries, including a Kiswahili Hansard query).
    - `PAYSLIP_STATUTORY_CITATIONS` (honest Act & Section citations; no invented `#page=N`).
-3. **`src/data/countyOagData.ts`:**
-   - All **47 Kenyan counties** (`001`–`047`), sum-verified directly against OAG FY 2022/23 County Governments Revenue Funds Summary Report (`4` exceeded target `#page=19`, `42` shortfall `#page=20–21`, `1` Isiolo did not submit `#page=17`), plus `cobDevStatus: 'indexing'` honestly tagging the upcoming FY 2024/25 COB development-absorption layer.
+3. **`src/data/countyOagData.ts` & `src/data/kenyaMapPaths.ts`:**
+   - All **47 Kenyan counties** (`001`–`047`), sum-verified directly against OAG FY 2022/23 County Governments Revenue Funds Summary Report (`4` exceeded target `#page=19`, `42` shortfall `#page=20–21`, `1` Isiolo did not submit `#page=17`, with verbatim `oagPrintedNote` on Kirinyaga `#page=19` and Vihiga `#page=20`), plus `cobDevStatus: 'indexing'` honestly tagging the upcoming FY 2024/25 COB development-absorption layer.
+   - `src/data/kenyaMapPaths.ts` (`17.7 KB`, `viewBox 0 0 420 526`, CC-BY 4.0 `geoBoundaries` ADM1): real simplified SVG `<path>` geometry + centroids for all 47 counties, mapped 1-to-1 by county `code` (`001`–`047`). Pair with a searchable county selector + regional filter chips so tiny counties (Nairobi, Mombasa, Vihiga, Nyamira, Kirinyaga) always have `>=44×44px` mobile tap precision.
 4. **`src/utils/civicMath.ts` & `src/utils/deskAudio.ts`:**
    - Keep `computePayslip()` (Feb 2026 NSSF Year 4 + Tax Laws Amendment Act 2024 math) and `deskAudio.ts` (zero-byte synthesized Web Audio foley, opt-in muted by default).
 
