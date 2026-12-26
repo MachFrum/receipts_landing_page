@@ -88,6 +88,19 @@ export interface UiCopy {
   routeNoticePayslip: string;
   routeNoticeAbstain: string;
   specimenTabLabels: Record<string, string>;
+  hudShortLabels: Record<string, string>;
+  hudAsk: string;
+  hudTear: string;
+  hudSpecimens: string;
+  drawerHeading: string;
+  drawerQuickLabel: string;
+  reStampLabel: string;
+  reStampHolding: string;
+  realityBarLabel: string;
+  interludePrefix: string;
+  interludeEmphasis: string;
+  interludeSuffix: string;
+  chapterNames: string[];
 }
 
 export const UI_COPY: Record<UiLang, UiCopy> = {
@@ -194,6 +207,23 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       'q23-nairobi-osr': 'Nairobi Revenue',
       'q11-epra-fuel-charge': 'EPRA Electricity',
     },
+    hudShortLabels: {
+      'q24-affordable-housing': 'Housing',
+      'q23-nairobi-osr': 'Nairobi',
+      'q11-epra-fuel-charge': 'EPRA',
+    },
+    hudAsk: 'Ask a claim',
+    hudTear: 'Tear PNG',
+    hudSpecimens: 'Proofs',
+    drawerHeading: 'Search the curated public record',
+    drawerQuickLabel: 'Quick checks',
+    reStampLabel: 'Hold to re-stamp',
+    reStampHolding: 'Verifying…',
+    realityBarLabel: 'Recorded scale against target',
+    interludePrefix: 'Every figure traced to the',
+    interludeEmphasis: 'printed page.',
+    interludeSuffix: 'Never invented.',
+    chapterNames: ['01 Proof', '02 Counties', '03 Silence', '04 Payslip'],
   },
   sw: {
     brandName: 'Kenya Receipts',
@@ -298,5 +328,22 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       'q23-nairobi-osr': 'Mapato Nairobi',
       'q11-epra-fuel-charge': 'Umeme EPRA',
     },
+    hudShortLabels: {
+      'q24-affordable-housing': 'Nyumba',
+      'q23-nairobi-osr': 'Nairobi',
+      'q11-epra-fuel-charge': 'EPRA',
+    },
+    hudAsk: 'Uliza dai',
+    hudTear: 'Chana PNG',
+    hudSpecimens: 'Mifano',
+    drawerHeading: 'Tafuta kwenye kumbukumbu za umma',
+    drawerQuickLabel: 'Mifano ya haraka',
+    reStampLabel: 'Shikilia kupiga muhuri',
+    reStampHolding: 'Inathibitisha…',
+    realityBarLabel: 'Utekelezaji halisi dhidi ya lengo',
+    interludePrefix: 'Kila nambari inatokana na',
+    interludeEmphasis: 'ukurasa uliochapishwa.',
+    interludeSuffix: 'Haijabuniwa.',
+    chapterNames: ['01 Ushahidi', '02 Kaunti', '03 Kimya', '04 Mshahara'],
   },
 };

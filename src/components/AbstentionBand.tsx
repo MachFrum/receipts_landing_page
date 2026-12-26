@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
   OFFICIAL_INDEX_NAMES,
@@ -45,7 +46,7 @@ export function AbstentionBand({
       : 'Available on this preview: 3 verified PDF proof specimens, all 47 OAG FY 2022/23 counties, and the statutory payslip calculator.'
     : activePreset.closestRecordNote;
 
-  // Ultra-snappy <=400ms sweep across all 5 official indexes (0 -> 75 -> 150 -> 225 -> 300 -> 360ms settled)
+  // Razor-sharp <=400ms sweep across all 5 official indexes
   const [scannedCount, setScannedCount] = useState<number>(
     staticMode ? OFFICIAL_INDEX_NAMES.length : 0,
   );
@@ -82,27 +83,49 @@ export function AbstentionBand({
     <section
       id="not-in-the-record"
       aria-labelledby="abstention-heading"
-      className="bg-[#0E1013] py-14 text-[#FBF9F5] sm:py-20"
+      className="relative flex min-h-[85dvh] w-full items-center overflow-hidden bg-[#0B0D10] py-20 text-[#FBF9F5] sm:py-28"
     >
-      <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
-        <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C7CDD6]">
-          {copy.band3Kicker}
-        </p>
-        <h2
-          id="abstention-heading"
-          className="font-display mt-2 text-[1.95rem] font-bold leading-[1.1] tracking-[0.005em] text-[#FBF9F5] sm:text-[2.6rem]"
-        >
-          {copy.band3Heading}
-        </h2>
-        <p className="mt-3 max-w-2xl text-[1.03rem] leading-[1.55] tracking-[0.005em] text-[#D7D2C8]">
-          {copy.band3Subtitle}
-        </p>
+      {/* Atmospheric radial depth vignette + optional darkroom grain texture (skipped under Save-Data) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 60% 55% at 84% 78%, rgba(140, 45, 25, 0.16) 0%, transparent 65%), radial-gradient(ellipse 55% 50% at 14% 18%, rgba(77, 85, 98, 0.16) 0%, transparent 62%)',
+        }}
+      />
+      {!staticMode && (
+        <img
+          src="/media/textures/obsidian-darkroom.webp"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-screen select-none"
+        />
+      )}
 
-        {/* 3 real corpus-tested chips */}
+      <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-10">
+        <div className="max-w-3xl">
+          <p className="font-mono-tech text-[11px] font-medium tracking-[0.06em] text-[#C7CDD6]">
+            03 · {copy.band3Kicker}
+          </p>
+          <h2
+            id="abstention-heading"
+            className="font-display mt-3 text-[2.25rem] leading-[1.04] font-bold tracking-[-0.025em] text-[#FBF9F5] sm:text-[3.4rem]"
+          >
+            {copy.band3Heading}
+          </h2>
+          <p className="mt-4 max-w-2xl text-[1.06rem] leading-[1.6] tracking-[0.008em] text-[#D7D2C8]">
+            {copy.band3Subtitle}
+          </p>
+        </div>
+
+        {/* Floating glass rumor chips */}
         <div
           role="tablist"
           aria-label="Corpus-tested abstention queries"
-          className="mt-6 flex flex-wrap gap-2"
+          className="mt-8 flex flex-wrap gap-2.5"
         >
           {REAL_ABSTENTION_SPECIMENS.map((item) => {
             const isActive = !isCustom && item.id === activePreset.id;
@@ -113,31 +136,43 @@ export function AbstentionBand({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectAbstention(item.id)}
-                className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer px-4 text-[12px] tracking-[0.02em] transition-colors whitespace-nowrap ${
+                className={`font-mono-tech relative min-h-[44px] shrink-0 cursor-pointer rounded-full px-5 text-[12px] whitespace-nowrap transition-colors ${
                   isActive
-                    ? 'border border-[#FBF9F5] bg-[#FBF9F5] font-semibold text-[#0E1013]'
-                    : 'border border-[#4D5562] bg-transparent text-[#D7D2C8] hover:border-[#FBF9F5] hover:text-[#FBF9F5]'
+                    ? 'font-semibold text-[#0B0D10]'
+                    : 'border border-white/16 bg-white/6 text-[#E2DFD7] backdrop-blur-md hover:border-white/35 hover:bg-white/12'
                 }`}
               >
-                {item.chipLabel}
+                {isActive && (
+                  <motion.span
+                    layoutId="activeAbstentionChip"
+                    transition={
+                      staticMode
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 340, damping: 28 }
+                    }
+                    className="absolute inset-0 rounded-full bg-[#FBF9F5]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{item.chipLabel}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Obsidian evidence dossier */}
-        <div className="mt-7 border border-[#323741] bg-[#14171C] px-4 py-6 sm:px-7 sm:py-7">
+        {/* Elevated dark dossier */}
+        <div className="mt-8 rounded-[8px] border border-white/12 bg-[#12151A]/85 p-6 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:p-9">
           {/* 5 official indexes sweep strip (<=360ms total) */}
           <div
             aria-label={copy.band3CheckingLabel}
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#2B303A] pb-4"
+            className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/10 pb-5"
           >
             {OFFICIAL_INDEX_NAMES.map((name, idx) => {
               const checked = idx < scannedCount;
               return (
                 <span
                   key={name}
-                  className={`font-mono-tech text-[11px] tracking-[0.08em] uppercase transition-colors duration-100 whitespace-nowrap ${
+                  className={`font-mono-tech text-[11px] tracking-[0.06em] whitespace-nowrap transition-colors ${
                     checked ? 'text-[#FBF9F5]' : 'text-[#6B707B]'
                   }`}
                 >
@@ -147,35 +182,44 @@ export function AbstentionBand({
             })}
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-            <div className="lg:col-span-8">
-              <p className="font-mono-tech text-[10.5px] uppercase tracking-[0.09em] text-[#9EA6B3]">
+          <div className="mt-7 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-7">
+              <p className="font-mono-tech text-[11px] tracking-[0.05em] text-[#9EA6B3]">
                 {isCustom ? copy.band3CustomLabel : `${activePreset.lang.toUpperCase()} query`}
               </p>
-              <p className="font-display mt-1.5 text-[1.35rem] leading-[1.28] tracking-[0.005em] text-[#FBF9F5] sm:text-[1.6rem]">
+              <p className="font-display mt-2 text-[1.5rem] leading-[1.24] tracking-[0.005em] text-[#FBF9F5] sm:text-[1.95rem]">
                 “{displayQuery}”
               </p>
-              <p className="mt-4 text-[0.98rem] leading-[1.58] tracking-[0.005em] text-[#D7D2C8]">
+              <p className="mt-4 max-w-2xl text-[1.02rem] leading-[1.62] tracking-[0.008em] text-[#D7D2C8]">
                 {displayWhy}
               </p>
-              <p className="font-mono-tech mt-4 border-t border-[#2B303A] pt-3 text-[11.5px] leading-[1.5] text-[#9EA6B3]">
-                <span className="text-[#D7D2C8]">{copy.band3ClosestLabel}:</span>{' '}
+              <p className="font-mono-tech mt-5 border-t border-white/10 pt-3.5 text-[11.5px] leading-[1.5] text-[#9EA6B3]">
+                <span className="text-[#E2DFD7]">{copy.band3ClosestLabel}:</span>{' '}
                 {displayClosest}
               </p>
             </div>
 
-            <div className="flex flex-col items-start gap-3 lg:col-span-4 lg:items-end lg:text-right">
-              <p className="font-mono-tech text-[1.15rem] font-semibold tracking-[0.08em] text-[#FBF9F5]">
-                {settled ? copy.band3MatchesLabel : `${copy.band3CheckingLabel}…`}
-              </p>
-              <div
-                className={`transition-opacity duration-150 ${
+            <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:items-end lg:text-right">
+              <div>
+                <p className="font-mono-tech text-[clamp(3.2rem,6vw,5rem)] leading-none font-bold text-[#FBF9F5]">
+                  {settled ? '0' : '—'}
+                </p>
+                <p className="font-mono-tech mt-1 text-[12px] font-semibold tracking-[0.1em] text-[#C7CDD6]">
+                  {settled ? copy.band3MatchesLabel : `${copy.band3CheckingLabel}…`}
+                </p>
+              </div>
+              <motion.div
+                initial={staticMode ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.2 }}
+                animate={
                   settled
-                    ? staticMode
-                      ? 'opacity-100'
-                      : 'verdict-stamp-pop opacity-100'
-                    : 'opacity-0'
-                }`}
+                    ? { opacity: 1, scale: 1 }
+                    : { opacity: 0, scale: 1.2 }
+                }
+                transition={
+                  staticMode
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 320, damping: 22 }
+                }
               >
                 <VerdictStamp
                   verdict="Unverified"
@@ -183,7 +227,7 @@ export function AbstentionBand({
                   angleDeg={1.2}
                   darkSurface
                 />
-              </div>
+              </motion.div>
             </div>
           </div>
         </div>

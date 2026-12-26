@@ -1,6 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import {
+  MotionConfig,
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { AbstentionBand } from './components/AbstentionBand';
-import { SoundIcon, WaxSealMark } from './components/BroadsideMarks';
+import { WaxSealMark } from './components/BroadsideMarks';
+import { CommandHud } from './components/CommandHud';
 import { CountyFiscalAtlas } from './components/CountyFiscalAtlas';
 import { HeroProofStage } from './components/HeroProofStage';
 import { PayslipCalculator } from './components/PayslipCalculator';
@@ -17,6 +27,13 @@ import {
 } from './utils/civicMath';
 
 const SESSION_CHECKS_KEY = 'kr_session_checks_v1';
+
+const CHAPTER_IDS = [
+  'proof-stage',
+  'county-atlas',
+  'not-in-the-record',
+  'payslip-tape',
+] as const;
 
 function readSessionChecks(): number {
   if (typeof window === 'undefined') return 0;
@@ -53,14 +70,35 @@ export function App() {
 
   const [checksUsed, setChecksUsed] = useState<number>(readSessionChecks);
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [exportSignal, setExportSignal] = useState(0);
+  const [exportBusy, setExportBusy] = useState(false);
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(detectPrefersReducedMotion);
   const [nativeSaveData] = useState<boolean>(detectNativeSaveData);
 
   const askInputRef = useRef<HTMLInputElement | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+  const interludeRef = useRef<HTMLElement | null>(null);
 
   const staticMode = reducedMotion || nativeSaveData;
   const copy = UI_COPY[lang];
+
+  // Top whisper-thin reading-progress rail
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  // Scroll-linked motion for Gazette Terracotta Editorial Statement Interlude
+  const { scrollYProgress: interludeScroll } = useScroll({
+    target: interludeRef,
+    offset: ['start end', 'end start'],
+  });
+  const interludeScale = useTransform(interludeScroll, [0, 0.5, 1], [0.95, 1, 0.98]);
+  const interludeY = useTransform(interludeScroll, [0, 0.5, 1], [28, 0, -24]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -84,11 +122,74 @@ export function App() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  // Conditional Lenis inertial smooth scrolling (disabled under prefers-reduced-motion / Save-Data)
+  useEffect(() => {
+    if (staticMode || typeof window === 'undefined') {
+      lenisRef.current?.destroy();
+      lenisRef.current = null;
+      return;
+    }
+
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+      touchMultiplier: 1.4,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [staticMode]);
+
+  // Global Cmd/Ctrl+K shortcut for floating Ask command drawer + Escape close
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setDrawerOpen((open) => !open);
+      } else if (e.key === 'Escape' && drawerOpen) {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  const scrollToElement = useCallback(
+    (id: string) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (lenisRef.current && !staticMode) {
+        lenisRef.current.scrollTo(el, { offset: -12 });
+      } else {
+        el.scrollIntoView({ behavior: staticMode ? 'auto' : 'smooth', block: 'start' });
+      }
+    },
+    [staticMode],
+  );
+
   const handleSelectSpecimen = (id: string) => {
     setActiveSpecimenId(id);
     setHeroAnimKey((k) => k + 1);
     setRouteNotice(null);
+    if (window.scrollY > window.innerHeight * 0.7) {
+      scrollToElement('proof-stage');
+    }
   };
+
+  const handleReplayStamp = useCallback(() => {
+    setHeroAnimKey((k) => k + 1);
+  }, []);
 
   const handleTogglePinCounty = (code: string) => {
     setPinnedCountyCode((prev) => (prev === code ? null : code));
@@ -100,20 +201,13 @@ export function App() {
     setAbstainAnimKey((k) => k + 1);
   };
 
-  const scrollToElement = (id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.scrollIntoView({ behavior: staticMode ? 'auto' : 'smooth', block: 'start' });
-  };
-
-  // Soft session counter ONLY — never hard-locks local exploration
   const handleSubmitQuery = (query: string) => {
     const nextCount = checksUsed + 1;
     setChecksUsed(nextCount);
     try {
       window.sessionStorage.setItem(SESSION_CHECKS_KEY, String(nextCount));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      // Ignore privacy/quota storage errors
     }
 
     const route = matchQueryToRealRoute(query);
@@ -145,177 +239,242 @@ export function App() {
     }
   };
 
-  const handlePrimaryCta = () => {
-    scrollToElement('proof-stage');
-    window.setTimeout(() => {
-      askInputRef.current?.focus();
-    }, staticMode ? 0 : 280);
+  const handleTriggerExportFromHud = () => {
+    if (window.scrollY > window.innerHeight * 0.75) {
+      scrollToElement('proof-stage');
+    }
+    setExportSignal((s) => s + 1);
   };
 
   return (
-    <div className="min-h-dvh w-full">
-      {/* Band 0 — Broadside Masthead */}
-      <header className="mx-auto max-w-[1160px] px-4 pt-3 sm:px-6 sm:pt-4">
-        <div className="masthead-double-rule flex min-h-[54px] items-center justify-between gap-2 py-2">
-          <a
-            href="#proof-stage"
-            className="inline-flex min-h-[44px] min-w-0 items-center gap-2.5 text-[#0E1013] no-underline"
-          >
-            <WaxSealMark size={26} />
-            <span className="font-display truncate text-[1.15rem] font-bold tracking-[-0.015em] sm:text-[1.35rem]">
-              {copy.brandName}
-            </span>
-          </a>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-dvh w-full bg-[#FBF9F5]">
+        {/* Whisper-thin 2px terracotta reading-progress rail */}
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX: staticMode ? scrollYProgress : smoothProgress }}
+          className="fixed top-0 left-0 right-0 z-50 h-[2.5px] origin-left bg-[#8C2D19]"
+        />
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* EN | SW language switcher */}
-            <div
-              role="group"
-              aria-label={copy.langSwitchAria}
-              className="inline-flex border border-[#1E2128]"
+        {/* Minimal Floating Top Bar — sleek, airy, <=50px height */}
+        <header className="pointer-events-none fixed inset-x-0 top-3 z-30 px-3 sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4">
+            <a
+              href="#proof-stage"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToElement('proof-stage');
+              }}
+              className="hud-glass-light pointer-events-auto inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full pr-4 pl-2 text-[#0E1013] no-underline"
             >
-              {(['en', 'sw'] as const).map((code) => {
-                const isActive = lang === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setLang(code)}
-                    className={`font-mono-tech min-h-[44px] min-w-[44px] cursor-pointer px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#0E1013] text-[#FBF9F5]'
-                        : 'bg-[#FBF9F5] text-[#3E424B] hover:text-[#0E1013]'
-                    }`}
-                  >
-                    {code.toUpperCase()}
-                  </button>
-                );
-              })}
+              <WaxSealMark size={24} />
+              <span className="font-display text-[1rem] font-bold tracking-[-0.015em] whitespace-nowrap sm:text-[1.1rem]">
+                {copy.brandName}
+              </span>
+            </a>
+
+            {/* Compact desktop chapter folio jump links */}
+            <nav
+              aria-label="Chapters"
+              className="hud-glass-light pointer-events-auto hidden items-center gap-1 rounded-full px-1.5 py-1 lg:flex"
+            >
+              {CHAPTER_IDS.map((id, idx) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToElement(id);
+                  }}
+                  className="font-mono-tech rounded-full px-3 py-1.5 text-[11px] font-medium text-[#3E424B] whitespace-nowrap transition-colors hover:bg-[#0E1013]/6 hover:text-[#0E1013]"
+                >
+                  {copy.chapterNames[idx]}
+                </a>
+              ))}
+            </nav>
+
+            {/* EN | SW language switch + Desk Sound toggle */}
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+              <div
+                role="group"
+                aria-label={copy.langSwitchAria}
+                className="hud-glass-light inline-flex items-center rounded-full p-0.5"
+              >
+                {(['en', 'sw'] as const).map((code) => {
+                  const isActive = lang === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setLang(code)}
+                      className={`font-mono-tech min-h-[38px] min-w-[38px] cursor-pointer rounded-full px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-[#0E1013] text-[#FBF9F5]'
+                          : 'text-[#3E424B] hover:text-[#0E1013]'
+                      }`}
+                    >
+                      {code.toUpperCase()}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={soundEnabled}
+                aria-label={copy.soundAria}
+                onClick={() => setSoundEnabled((prev) => !prev)}
+                className={`font-mono-tech inline-flex min-h-[42px] min-w-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  soundEnabled
+                    ? 'bg-[#8C2D19] text-[#FDFBF7] shadow-md'
+                    : 'hud-glass-light text-[#3E424B] hover:text-[#0E1013]'
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-4 w-4" />
+                ) : (
+                  <VolumeX className="h-4 w-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {soundEnabled ? copy.soundOn : copy.soundOff}
+                </span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main>
+          {/* Chapter 01 — Sunlit Architectural Hero & Elevated Light-Table Proof Stage */}
+          <HeroProofStage
+            copy={copy}
+            lang={lang}
+            activeSpecimenId={activeSpecimenId}
+            animKey={heroAnimKey}
+            soundEnabled={soundEnabled}
+            staticMode={staticMode}
+            onReplayStamp={handleReplayStamp}
+            exportSignal={exportSignal}
+            onExportBusyChange={setExportBusy}
+          />
+
+          {/* Full-Bleed Gazette Terracotta Editorial Statement Interlude (Loopsii color wipe) */}
+          <section
+            ref={interludeRef}
+            aria-label="Editorial principle"
+            className="relative w-full overflow-hidden bg-[#8C2D19] py-20 text-[#FDFBF7] sm:py-28 lg:py-32"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage:
+                  'radial-gradient(ellipse 75% 70% at 80% 20%, rgba(253, 251, 247, 0.08) 0%, transparent 60%), radial-gradient(ellipse 60% 60% at 15% 85%, rgba(11, 13, 16, 0.24) 0%, transparent 60%)',
+              }}
+            />
+            <motion.div
+              style={staticMode ? undefined : { scale: interludeScale, y: interludeY }}
+              className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10"
+            >
+              <p className="font-mono-tech text-[11px] font-medium tracking-[0.08em] text-[#FDFBF7]/75">
+                {copy.heroTruthLine}
+              </p>
+              <h2 className="font-display interlude-statement mt-4 max-w-5xl font-semibold text-[#FDFBF7]">
+                {copy.interludePrefix}{' '}
+                <span className="font-display-italic font-normal text-[#F5DFC2]">
+                  {copy.interludeEmphasis}
+                </span>{' '}
+                {copy.interludeSuffix}
+              </h2>
+            </motion.div>
+          </section>
+
+          {/* Chapter 02 — Wide Asymmetric 47-County Fiscal Atlas */}
+          <CountyFiscalAtlas
+            copy={copy}
+            selectedCountyCode={selectedCountyCode}
+            onSelectCounty={setSelectedCountyCode}
+            pinnedCountyCode={pinnedCountyCode}
+            onTogglePinCounty={handleTogglePinCounty}
+            onClearPinned={() => setPinnedCountyCode(null)}
+            staticMode={staticMode}
+          />
+
+          {/* Chapter 03 — Full-Bleed Deep Obsidian Silence Curtain */}
+          <AbstentionBand
+            copy={copy}
+            lang={lang}
+            activeAbstentionId={activeAbstentionId}
+            onSelectAbstention={handleSelectAbstention}
+            customAbstentionQuery={customAbstentionQuery}
+            animKey={abstainAnimKey}
+            soundEnabled={soundEnabled}
+            staticMode={staticMode}
+          />
+
+          {/* Chapter 04 — Wide Sculpted Payslip Stage */}
+          <PayslipCalculator
+            copy={copy}
+            grossSalaryKes={grossSalaryKes}
+            onChangeGrossSalary={setGrossSalaryKes}
+            staticMode={staticMode}
+          />
+        </main>
+
+        {/* Chapter 05 — Broadside Colophon with pb-28+ clearance for Floating Bottom HUD */}
+        <footer className="border-t border-[#DDD6C8] bg-[#F6F2EA] pt-14 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pt-16">
+          <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="font-mono-tech text-[11.5px] leading-[1.7] tracking-[0.04em] text-[#3E424B]">
+                  Hansard · Kenya Gazette · OAG · COB · Kenya Law · 47 Counties · 290 Constituencies · EN / SW
+                </p>
+                <p className="font-mono-tech mt-3 text-[11px] text-[#6B707B]">
+                  {copy.band4Colophon}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                className="font-mono-tech inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#0E1013] px-6 text-[12px] font-semibold text-[#FBF9F5] whitespace-nowrap transition-colors hover:bg-[#8C2D19]"
+              >
+                {copy.band4Cta}
+              </button>
             </div>
 
-            {/* Opt-in muted-by-default Desk Sound toggle */}
-            <button
-              type="button"
-              aria-pressed={soundEnabled}
-              aria-label={copy.soundAria}
-              onClick={() => setSoundEnabled((prev) => !prev)}
-              className={`font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap sm:px-3 ${
-                soundEnabled
-                  ? 'border-[#8C2D19] bg-[#8C2D19] text-[#FDFBF7]'
-                  : 'border-[#DDD6C8] bg-[#FBF9F5] text-[#3E424B] hover:border-[#1E2128] hover:text-[#0E1013]'
-              }`}
-            >
-              <SoundIcon muted={!soundEnabled} />
-              <span className="hidden sm:inline">
-                {soundEnabled ? copy.soundOn : copy.soundOff}
-              </span>
-            </button>
+            <details className="mt-6 max-w-2xl border-t border-[#DDD6C8] pt-3">
+              <summary className="civic-summary font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center text-[12px] text-[#3E424B] underline decoration-[#8C2D19]/60 underline-offset-4 hover:text-[#0E1013]">
+                {copy.band4PartnerLink}
+              </summary>
+              <div className="mt-2 rounded-[6px] border border-[#DDD6C8] bg-[#FDFBF7] px-5 py-4">
+                <p className="font-display text-[1.1rem] font-semibold text-[#0E1013]">
+                  {copy.band4PartnerTitle}
+                </p>
+                <p className="mt-1.5 text-[0.95rem] leading-[1.58] text-[#3E424B]">
+                  {copy.band4PartnerBody}
+                </p>
+              </div>
+            </details>
           </div>
-        </div>
-      </header>
+        </footer>
 
-      <main>
-        {/* Band 1 — Hero Lead + Instant Ask Bar + <1s Real-Page Proof Stage + Tear-Off PNG */}
-        <HeroProofStage
+        {/* Floating Frosted-Glass Bottom Command Capsule (Zero HUD) */}
+        <CommandHud
           copy={copy}
-          lang={lang}
           activeSpecimenId={activeSpecimenId}
           onSelectSpecimen={handleSelectSpecimen}
-          animKey={heroAnimKey}
-          soundEnabled={soundEnabled}
-          staticMode={staticMode}
+          drawerOpen={drawerOpen}
+          onSetDrawerOpen={setDrawerOpen}
+          onSubmitQuery={handleSubmitQuery}
+          onTriggerExport={handleTriggerExportFromHud}
+          exportBusy={exportBusy}
           checksUsed={checksUsed}
           routeNotice={routeNotice}
-          onSubmitQuery={handleSubmitQuery}
+          staticMode={staticMode}
           askInputRef={askInputRef}
         />
-
-        {/* Band 2 — Follow Every Shilling (47-County Atlas + Payslip Tape) */}
-        <section
-          id="follow-every-shilling"
-          aria-labelledby="band2-heading"
-          className="border-t border-[#DDD6C8] bg-[#F4EFE6]/45 py-14 sm:py-20"
-        >
-          <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
-            <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8C2D19]">
-              {copy.band2Kicker}
-            </p>
-            <h2
-              id="band2-heading"
-              className="font-display mt-2 mb-8 text-[1.95rem] font-bold leading-[1.1] text-[#0E1013] sm:mb-10 sm:text-[2.6rem]"
-            >
-              {copy.band2Heading}
-            </h2>
-
-            <CountyFiscalAtlas
-              copy={copy}
-              selectedCountyCode={selectedCountyCode}
-              onSelectCounty={setSelectedCountyCode}
-              pinnedCountyCode={pinnedCountyCode}
-              onTogglePinCounty={handleTogglePinCounty}
-              onClearPinned={() => setPinnedCountyCode(null)}
-            />
-
-            <PayslipCalculator
-              copy={copy}
-              grossSalaryKes={grossSalaryKes}
-              onChangeGrossSalary={setGrossSalaryKes}
-              staticMode={staticMode}
-            />
-          </div>
-        </section>
-
-        {/* Band 3 — What We Refuse to Do (NOT IN THE RECORD Abstention Showcase) */}
-        <AbstentionBand
-          copy={copy}
-          lang={lang}
-          activeAbstentionId={activeAbstentionId}
-          onSelectAbstention={handleSelectAbstention}
-          customAbstentionQuery={customAbstentionQuery}
-          animKey={abstainAnimKey}
-          soundEnabled={soundEnabled}
-          staticMode={staticMode}
-        />
-      </main>
-
-      {/* Band 4 — Static Gazette Index Ledger & Colophon (Zero Marquee) */}
-      <footer className="border-t-2 border-[#1E2128] bg-[#FBF9F5] py-12 sm:py-14">
-        <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
-          <p className="font-mono-tech text-[11.5px] leading-[1.7] tracking-[0.04em] text-[#3E424B]">
-            Hansard · Kenya Gazette · OAG · COB · Kenya Law · 47 Counties · 290 Constituencies · EN / SW
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <button
-              type="button"
-              onClick={handlePrimaryCta}
-              className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center bg-[#0E1013] px-5 text-[12px] font-semibold tracking-[0.06em] uppercase text-[#FBF9F5] transition-colors hover:bg-[#8C2D19] whitespace-nowrap"
-            >
-              {copy.band4Cta}
-            </button>
-          </div>
-
-          <details className="mt-5 max-w-2xl">
-            <summary className="civic-summary font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center text-[12px] text-[#3E424B] underline decoration-[#8C2D19]/60 underline-offset-4 hover:text-[#0E1013]">
-              {copy.band4PartnerLink}
-            </summary>
-            <div className="mt-2 border-t border-b border-[#DDD6C8] bg-[#F4EFE6]/70 px-4 py-3">
-              <p className="font-display text-[1.05rem] font-semibold text-[#0E1013]">
-                {copy.band4PartnerTitle}
-              </p>
-              <p className="mt-1 text-[0.94rem] leading-[1.55] text-[#3E424B]">
-                {copy.band4PartnerBody}
-              </p>
-            </div>
-          </details>
-
-          <p className="font-mono-tech mt-8 border-t border-[#E7E1D6] pt-4 text-[11px] text-[#6B707B]">
-            {copy.band4Colophon}
-          </p>
-        </div>
-      </footer>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }
 
