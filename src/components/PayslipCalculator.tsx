@@ -1,107 +1,230 @@
-import { type CSSProperties, useMemo } from 'react';
-import { motion } from 'motion/react';
+import { type CSSProperties, useMemo, useState } from 'react';
+import { m } from 'motion/react';
+import NumberFlow from '@number-flow/react';
 import { ChevronDown } from 'lucide-react';
-import type { UiCopy } from '../data/i18nCopy';
+import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
+  KPLC_FUEL_CHARGE,
   PAYSLIP_RATES,
   PAYSLIP_STATUTORY_CITATIONS,
 } from '../data/realLandingData';
-import { computePayslip, formatKes } from '../utils/civicMath';
+import { computeKplcFuelCharge, computePayslip, formatKes } from '../utils/civicMath';
 
 interface PayslipCalculatorProps {
   copy: UiCopy;
+  lang: UiLang;
+  activeTab: 'payslip' | 'kplc';
+  onChangeTab: (tab: 'payslip' | 'kplc') => void;
   grossSalaryKes: number;
   onChangeGrossSalary: (kes: number) => void;
-  staticMode: boolean;
+  kplcKwh: number;
+  onChangeKplcKwh: (kwh: number) => void;
+  isLite: boolean;
 }
 
-const PRESETS = [50000, 85000, 150000, 300000] as const;
+const PAYSLIP_PRESETS = [28000, 55000, 120000] as const;
+const KPLC_TIERS = [25, 50, 100, 250] as const;
 
 export function PayslipCalculator({
   copy,
+  lang,
+  activeTab,
+  onChangeTab,
   grossSalaryKes,
   onChangeGrossSalary,
-  staticMode,
+  kplcKwh,
+  onChangeKplcKwh,
+  isLite,
 }: PayslipCalculatorProps) {
+  const [dragging, setDragging] = useState(false);
+
   const calc = useMemo(() => computePayslip(grossSalaryKes), [grossSalaryKes]);
+  const fuelChargeKes = useMemo(() => computeKplcFuelCharge(kplcKwh), [kplcKwh]);
+  const takeHomePct =
+    calc.grossKes > 0 ? ((calc.netPayKes / calc.grossKes) * 100).toFixed(1) : '0.0';
 
-  const segments = useMemo(() => {
-    const g = Math.max(1, calc.grossKes);
-    return [
-      { key: 'net', label: copy.payslipLegendNet, value: calc.netPayKes, pct: (calc.netPayKes / g) * 100, color: '#1F6B45' },
-      { key: 'paye', label: copy.payslipLegendPaye, value: calc.payeNetKes, pct: (calc.payeNetKes / g) * 100, color: '#8C2D19' },
-      { key: 'nssf', label: copy.payslipLegendNssf, value: calc.nssfTotalKes, pct: (calc.nssfTotalKes / g) * 100, color: '#0D5C63' },
-      { key: 'sha', label: copy.payslipLegendSha, value: calc.shaKes, pct: (calc.shaKes / g) * 100, color: '#9A6314' },
-      { key: 'ahl', label: copy.payslipLegendAhl, value: calc.housingLevyKes, pct: (calc.housingLevyKes / g) * 100, color: '#4D5562' },
-    ];
-  }, [calc, copy]);
-
-  const takeHomePct = calc.grossKes > 0 ? ((calc.netPayKes / calc.grossKes) * 100).toFixed(1) : '0.0';
-  const sliderPct =
+  const payslipPct =
     ((grossSalaryKes - PAYSLIP_RATES.minGrossKes) /
       (PAYSLIP_RATES.maxGrossKes - PAYSLIP_RATES.minGrossKes)) *
     100;
+  const kplcPct =
+    ((kplcKwh - KPLC_FUEL_CHARGE.minKwh) /
+      (KPLC_FUEL_CHARGE.maxKwh - KPLC_FUEL_CHARGE.minKwh)) *
+    100;
 
-  const handleNumberInput = (raw: string) => {
-    const numeric = Number(raw.replace(/[^0-9]/g, ''));
-    if (!Number.isFinite(numeric)) return;
+  const handleGrossInput = (raw: string) => {
+    const num = Number(raw.replace(/[^0-9]/g, ''));
+    if (!Number.isFinite(num)) return;
     const clamped = Math.max(
       PAYSLIP_RATES.minGrossKes,
-      Math.min(PAYSLIP_RATES.maxGrossKes, numeric),
+      Math.min(PAYSLIP_RATES.maxGrossKes, num),
     );
     onChangeGrossSalary(clamped);
   };
 
+  const handleKwhInput = (raw: string) => {
+    const num = Number(raw.replace(/[^0-9]/g, ''));
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.max(
+      KPLC_FUEL_CHARGE.minKwh,
+      Math.min(KPLC_FUEL_CHARGE.maxKwh, num),
+    );
+    onChangeKplcKwh(clamped);
+  };
+
+  const rows = [
+    {
+      label: lang === 'sw' ? 'Mshahara wa mkononi' : 'Take-home pay',
+      value: calc.netPayKes,
+      color: '#1F6B45',
+    },
+    {
+      label: lang === 'sw' ? 'PAYE (halisi)' : 'PAYE (net)',
+      value: calc.payeNetKes,
+      color: '#8C2D19',
+    },
+    {
+      label: lang === 'sw' ? 'NSSF (Ngazi I + II)' : 'NSSF (Tier I + II)',
+      value: calc.nssfTotalKes,
+      color: '#0A6C74',
+    },
+    {
+      label: 'SHA (2.75%)',
+      value: calc.shaKes,
+      color: '#8A560F',
+    },
+    {
+      label: lang === 'sw' ? 'Ushuru wa Nyumba (1.5%)' : 'Housing Levy (1.5%)',
+      value: calc.housingLevyKes,
+      color: '#4D5562',
+    },
+  ];
+
+  const renderNumber = (val: number, decimals = 2) => {
+    if (isLite || dragging) {
+      return val.toLocaleString('en-KE', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
+    }
+    return (
+      <NumberFlow
+        value={val}
+        format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals }}
+        transformTiming={{ duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+      />
+    );
+  };
+
   return (
     <section
-      id="payslip-tape"
-      aria-labelledby="payslip-heading"
-      className="surface-architectural-light relative w-full py-20 sm:py-28"
+      id="statutory-math"
+      aria-labelledby="money-heading"
+      className="w-full scroll-mt-[72px] bg-[#FBF9F5] py-16 sm:py-20"
     >
-      <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-          {/* Left 5 cols — Sculpted custom slider + clean numeric input + layoutId presets */}
-          <div className="lg:col-span-5">
-            <p className="font-mono-tech text-[11px] font-medium tracking-[0.06em] text-[#8C2D19]">
-              04 · {copy.payslipEffectiveLabel}
+      <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
+              {copy.moneyEyebrow}
             </p>
             <h2
-              id="payslip-heading"
-              className="font-display mt-2.5 text-[2.1rem] leading-[1.06] font-bold tracking-[-0.025em] text-[#0E1013] sm:text-[2.95rem]"
+              id="money-heading"
+              className="font-display mt-2 text-[2rem] leading-[1.08] font-bold tracking-[-0.02em] text-[#0E1013] sm:text-[2.55rem]"
             >
-              {copy.payslipTitle}
+              {copy.moneyHeading}
             </h2>
-            <p className="mt-3 text-[1.04rem] leading-[1.58] text-[#3E424B]">
-              {copy.payslipSubtitle}
+            <p className="mt-2.5 text-[1.02rem] leading-[1.55] text-[#3E434C]">
+              {copy.moneySubhead}
             </p>
+          </div>
 
-            <div className="mt-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label
-                  htmlFor="gross-salary-input"
-                  className="font-mono-tech text-[11.5px] font-semibold text-[#0E1013]"
+          {/* 2 Live Tabs with animated terracotta indicator hairline */}
+          <div
+            role="tablist"
+            aria-label="Everyday Kenyan money calculators"
+            className="flex flex-wrap border border-[#0E1013] bg-[#FFFFFF]"
+          >
+            {(['payslip', 'kplc'] as const).map((tabId, i) => {
+              const isSelected = activeTab === tabId;
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => onChangeTab(tabId)}
+                  className={`font-mono-tech relative flex min-h-[48px] cursor-pointer items-center gap-2 px-4 text-[12px] whitespace-nowrap transition-colors ${
+                    i === 0 ? 'border-r border-[#DCD5C9]' : ''
+                  } ${
+                    isSelected
+                      ? 'bg-[#0E1013] font-semibold text-[#FDFBF7]'
+                      : 'text-[#3E434C] hover:text-[#0E1013]'
+                  }`}
                 >
-                  {copy.payslipGrossLabel}
-                </label>
-                <div className="flex min-h-[46px] items-center rounded-full border border-[#1E2128]/18 bg-white px-4 shadow-xs focus-within:border-[#0E1013]">
-                  <span className="font-mono-tech mr-1.5 text-[11px] text-[#6B707B]">
-                    KES
+                  <span>{tabId === 'payslip' ? copy.moneyTabPayslip : copy.moneyTabKplc}</span>
+                  <span
+                    className={`text-[10.5px] ${
+                      isSelected ? 'text-[#E3D2B6]' : 'text-[#5C626E]'
+                    }`}
+                  >
+                    {tabId === 'payslip'
+                      ? `KES ${Math.round(calc.netPayKes / 1000)}k`
+                      : `KES ${fuelChargeKes.toFixed(0)}`}
                   </span>
-                  <input
-                    id="gross-salary-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={PAYSLIP_RATES.minGrossKes}
-                    max={PAYSLIP_RATES.maxGrossKes}
-                    step={PAYSLIP_RATES.stepKes}
-                    value={grossSalaryKes}
-                    onChange={(e) => handleNumberInput(e.target.value)}
-                    className="civic-number-input font-mono-tech w-24 bg-transparent text-right text-[15px] font-semibold text-[#0E1013] focus:outline-none"
-                  />
-                </div>
-              </div>
+                  {isSelected && (
+                    <m.span
+                      layoutId="money-active-tab-bar"
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 left-0 h-[3px] bg-[#8C2D19]"
+                      transition={
+                        isLite
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 520, damping: 38 }
+                      }
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-              <div className="mt-3">
+        {/* Active Calculator Panel */}
+        <m.div
+          key={activeTab}
+          initial={isLite ? false : { opacity: 0.9, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: isLite ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="paper-sheet mt-8 border-[#0E1013] p-5 sm:p-8"
+        >
+          {activeTab === 'payslip' ? (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+              {/* Left 5 cols: Tactile slider + numeric input + presets */}
+              <div className="lg:col-span-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label
+                    htmlFor="gross-salary-input"
+                    className="font-mono-tech text-[11.5px] font-semibold text-[#0E1013]"
+                  >
+                    {copy.payslipGrossLabel}
+                  </label>
+                  <div className="flex min-h-[44px] items-center border border-[#0E1013] bg-[#FAF6EE] px-3">
+                    <span className="font-mono-tech mr-1.5 text-[11px] text-[#5C626E]">KES</span>
+                    <input
+                      id="gross-salary-input"
+                      type="number"
+                      inputMode="numeric"
+                      min={PAYSLIP_RATES.minGrossKes}
+                      max={PAYSLIP_RATES.maxGrossKes}
+                      step={PAYSLIP_RATES.stepKes}
+                      value={grossSalaryKes}
+                      onChange={(e) => handleGrossInput(e.target.value)}
+                      className="civic-number-input font-mono-tech w-24 bg-transparent text-right text-[15px] font-semibold text-[#0E1013] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <input
                   type="range"
                   aria-label={copy.payslipGrossLabel}
@@ -109,198 +232,281 @@ export function PayslipCalculator({
                   max={PAYSLIP_RATES.maxGrossKes}
                   step={PAYSLIP_RATES.stepKes}
                   value={grossSalaryKes}
+                  onPointerDown={() => setDragging(true)}
+                  onPointerUp={() => setDragging(false)}
+                  onPointerCancel={() => setDragging(false)}
                   onChange={(e) => onChangeGrossSalary(Number(e.target.value))}
-                  style={{ '--slider-pct': `${sliderPct}%` } as CSSProperties}
-                  className="civic-slider-v2"
+                  style={{ '--slider-pct': `${payslipPct}%` } as CSSProperties}
+                  className="ledger-slider mt-3"
                 />
-                <div className="font-mono-tech flex justify-between text-[10.5px] text-[#6B707B]">
+                <div className="font-mono-tech flex justify-between text-[10.5px] text-[#5C626E]">
                   <span>KES {formatKes(PAYSLIP_RATES.minGrossKes, false)}</span>
                   <span>KES {formatKes(PAYSLIP_RATES.maxGrossKes, false)}</span>
                 </div>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {PAYSLIP_PRESETS.map((preset) => {
+                    const active = grossSalaryKes === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChangeGrossSalary(preset)}
+                        className={`font-mono-tech min-h-[44px] cursor-pointer border px-4 text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                          active
+                            ? 'border-[#8C2D19] bg-[#8C2D19] text-[#FDFBF7]'
+                            : 'border-[#DCD5C9] bg-[#FAF6EE] text-[#0E1013] hover:border-[#0E1013]'
+                        }`}
+                      >
+                        KES {preset / 1000}k
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="font-mono-tech mt-4 text-[10.5px] leading-[1.45] text-[#5C626E]">
+                  {PAYSLIP_RATES.effectiveLabel}
+                </p>
               </div>
 
-              {/* Elevated quick preset pills with layoutId active indicator */}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {PRESETS.map((preset) => {
-                  const isActive = grossSalaryKes === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => onChangeGrossSalary(preset)}
-                      className={`font-mono-tech relative min-h-[44px] shrink-0 cursor-pointer rounded-full px-4 text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                        isActive
-                          ? 'text-[#FBF9F5]'
-                          : 'border border-[#1E2128]/14 bg-white text-[#3E424B] hover:border-[#0E1013]/40 hover:text-[#0E1013]'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="activeSalaryPreset"
-                          transition={
-                            staticMode
-                              ? { duration: 0 }
-                              : { type: 'spring', stiffness: 360, damping: 28 }
-                          }
-                          className="absolute inset-0 rounded-full bg-[#0E1013]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="relative z-10">KES {preset / 1000}k</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Right 7 cols — Elevated Payslip Ledger Plate */}
-          <div className="archival-plate rounded-[6px] p-5 sm:p-8 lg:col-span-7">
-            {/* Monumental rolling tabular take-home + CLEANLY LEFT-ALIGNED % of gross row */}
-            <div className="border-b border-[#E7E1D6] pb-6 text-left">
-              <p className="font-mono-tech text-[11px] font-medium text-[#6B707B]">
-                {copy.payslipNetPayLabel}
-              </p>
-              <motion.p
-                key={staticMode ? 'static-net' : calc.netPayKes}
-                initial={staticMode ? { opacity: 1, y: 0 } : { opacity: 0.6, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={
-                  staticMode
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 380, damping: 26 }
-                }
-                className="font-mono-tech mt-2 text-[clamp(2.25rem,4.8vw,3.95rem)] leading-none font-bold tracking-[-0.03em] text-[#1F6B45]"
-              >
-                KES {formatKes(calc.netPayKes)}
-              </motion.p>
-              <div className="font-mono-tech mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#3E424B]">
-                <span className="font-semibold text-[#0E1013]">
-                  {takeHomePct}% {copy.payslipTakeHomeShare}
-                </span>
-                <span aria-hidden="true" className="text-[#DDD6C8]">
-                  ·
-                </span>
-                <span>
-                  {copy.payslipDeductionsLabel}: KES {formatKes(calc.totalDeductionsKes)} (
-                  {calc.effectiveDeductionPct.toFixed(1)}%)
-                </span>
-              </div>
-            </div>
-
-            {/* Thick animated proportional horizontal ink bar */}
-            <div className="mt-6">
-              <div
-                role="img"
-                aria-label={`Monthly pay split: ${takeHomePct}% take-home, ${calc.effectiveDeductionPct.toFixed(1)}% statutory deductions`}
-                className="flex h-5 w-full overflow-hidden rounded-full bg-[#ECE6DA]"
-              >
-                {segments.map((seg) => (
-                  <motion.span
-                    key={seg.key}
-                    animate={{ width: `${seg.pct}%` }}
-                    transition={
-                      staticMode
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 260, damping: 30 }
-                    }
-                    style={{ backgroundColor: seg.color }}
-                    className="block h-full"
-                  />
-                ))}
-              </div>
-
-              {/* Clean breakdown tiles */}
-              <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {segments.map((seg) => (
-                  <div
-                    key={seg.key}
-                    className="rounded-[4px] border border-[#E7E1D6] bg-[#FBF9F5] p-3"
-                  >
-                    <dt className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B707B]">
-                      <span
-                        aria-hidden="true"
-                        className="inline-block h-2.5 w-2.5 shrink-0 rounded-[2px]"
-                        style={{ backgroundColor: seg.color }}
-                      />
-                      <span>{seg.label}</span>
-                    </dt>
-                    <dd className="font-mono-tech mt-1 text-[12.5px] font-semibold text-[#0E1013]">
-                      {formatKes(seg.value)}
-                    </dd>
-                    <dd className="font-mono-tech mt-0.5 text-[10px] text-[#6B707B]">
-                      {seg.pct.toFixed(1)}%
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {/* Taxable & personal relief hairline row */}
-            <div className="font-mono-tech mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E1D6] pt-4 text-[11.5px] text-[#3E424B]">
-              <span>
-                {copy.payslipTaxableLabel}:{' '}
-                <strong className="text-[#0E1013]">KES {formatKes(calc.taxablePayKes)}</strong>
-              </span>
-              <span>
-                {copy.payslipReliefLabel}:{' '}
-                <strong className="text-[#0E1013]">−KES {formatKes(calc.personalReliefKes)}</strong>
-              </span>
-            </div>
-
-            {/* Native <details>/<summary> statutory breakdown (Ctrl+F friendly) */}
-            <details className="group mt-3 border-t border-dashed border-[#DDD6C8] pt-2">
-              <summary className="civic-summary font-mono-tech flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-[11.5px] font-semibold text-[#0E1013] hover:text-[#8C2D19]">
-                <span>{copy.payslipBreakdownSummary}</span>
-                <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
-              </summary>
-
-              <div className="pt-2 pb-2">
-                <div className="overflow-x-auto">
-                  <table className="font-mono-tech w-full border-collapse text-[11.5px]">
-                    <thead>
-                      <tr className="border-b border-[#1E2128] text-left text-[#6B707B]">
-                        <th className="py-2 pr-3 font-semibold">Band</th>
-                        <th className="py-2 pr-3 text-right font-semibold">Rate</th>
-                        <th className="py-2 pr-3 text-right font-semibold">Slice (KES)</th>
-                        <th className="py-2 text-right font-semibold">Tax (KES)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {calc.bandBreakdown.map((band) => (
-                        <tr key={band.label} className="border-b border-[#E7E1D6] text-[#0E1013]">
-                          <td className="py-2 pr-3">{band.label}</td>
-                          <td className="py-2 pr-3 text-right">
-                            {(band.rate * 100).toFixed(band.rate === 0.325 ? 1 : 0)}%
-                          </td>
-                          <td className="py-2 pr-3 text-right">
-                            {formatKes(band.taxableSliceKes)}
-                          </td>
-                          <td className="py-2 text-right">{formatKes(band.taxKes)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* Right 7 cols: Ledger readout + mobile stacked 2-col rows */}
+              <div className="lg:col-span-7">
+                <div className="border-b border-[#DCD5C9] pb-4">
+                  <p className="font-mono-tech text-[11px] uppercase tracking-[0.06em] text-[#5C626E]">
+                    {copy.payslipNetPayLabel}
+                  </p>
+                  <p className="font-mono-tech mt-1 text-[clamp(2.1rem,4.4vw,3.3rem)] leading-none font-bold text-[#1F6B45]">
+                    KES {renderNumber(calc.netPayKes, 2)}
+                  </p>
+                  <p className="font-mono-tech mt-2 text-[12px] text-[#3E434C]">
+                    <strong className="text-[#0E1013]">
+                      {takeHomePct}% {copy.payslipTakeHomeShare}
+                    </strong>{' '}
+                    · {copy.payslipDeductionsLabel}: KES {formatKes(calc.totalDeductionsKes)} (
+                    {calc.effectiveDeductionPct.toFixed(1)}%)
+                  </p>
                 </div>
 
-                <ul className="mt-4 space-y-2 border-t border-[#E7E1D6] pt-3">
-                  {PAYSLIP_STATUTORY_CITATIONS.map((cite) => (
-                    <li key={cite.id} className="text-[0.9rem] leading-[1.48]">
-                      <span className="font-mono-tech text-[11px] font-semibold text-[#0E1013]">
-                        {cite.label}
-                      </span>{' '}
-                      <span className="text-[#3E424B]">— {cite.rule}.</span>{' '}
-                      <span className="font-mono-tech text-[10.5px] text-[#6B707B]">
-                        {cite.statute}
-                      </span>
-                    </li>
+                {/* Proportional horizontal ink bar (0ms instant drag bypass) */}
+                <div className="mt-4 flex h-4 w-full overflow-hidden border border-[#0E1013]/20 bg-[#F4F0E8]">
+                  {rows.map((r) => (
+                    <span
+                      key={r.label}
+                      style={{
+                        width: `${(r.value / Math.max(1, calc.grossKes)) * 100}%`,
+                        backgroundColor: r.color,
+                      }}
+                      className={`block h-full ${dragging || isLite ? 'ink-bar-instant' : 'ink-bar-smooth'}`}
+                    />
                   ))}
-                </ul>
+                </div>
+
+                {/* Stacked 2-column ledger rows (with % of gross share) */}
+                <dl className="mt-4 divide-y divide-[#DCD5C9] border-t border-b border-[#DCD5C9] font-mono-tech text-[12.5px]">
+                  {rows.map((r) => {
+                    const share = calc.grossKes > 0 ? (r.value / calc.grossKes) * 100 : 0;
+                    return (
+                      <div
+                        key={r.label}
+                        className="grid grid-cols-[1fr_auto] items-center gap-3 py-2.5"
+                      >
+                        <dt className="flex items-center gap-2 text-[#3E434C]">
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-2.5 w-2.5 shrink-0"
+                            style={{ backgroundColor: r.color }}
+                          />
+                          <span>{r.label}</span>
+                          <span className="text-[10.5px] text-[#5C626E]">
+                            ({share.toFixed(1)}%)
+                          </span>
+                        </dt>
+                        <dd className="font-semibold text-[#0E1013] whitespace-nowrap">
+                          KES {renderNumber(r.value, 2)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+
+                <div className="font-mono-tech mt-3 flex flex-wrap justify-between gap-2 text-[11px] text-[#5C626E]">
+                  <span>
+                    {copy.payslipTaxableLabel}: KES {formatKes(calc.taxablePayKes)}
+                  </span>
+                  <span>
+                    {copy.payslipReliefLabel}: −KES {formatKes(calc.personalReliefKes)}
+                  </span>
+                </div>
+
+                <details className="faq-accordion mt-3 border-t border-dashed border-[#DCD5C9] pt-2">
+                  <summary className="civic-summary font-mono-tech flex min-h-[44px] cursor-pointer items-center justify-between text-[11.5px] font-semibold text-[#0E1013] hover:text-[#8C2D19]">
+                    <span>{copy.payslipRulesSummary}</span>
+                    <ChevronDown className="faq-plus h-4 w-4" />
+                  </summary>
+                  <div className="pt-2 pb-1">
+                    <div className="divide-y divide-[#DCD5C9] font-mono-tech text-[11.5px]">
+                      {calc.bandBreakdown.map((band) => (
+                        <div
+                          key={band.label}
+                          className="grid grid-cols-[1fr_auto] gap-3 py-2 text-[#3E434C]"
+                        >
+                          <span>
+                            {band.label} ({(band.rate * 100).toFixed(band.rate === 0.325 ? 1 : 0)}%)
+                          </span>
+                          <span className="font-semibold text-[#0E1013] whitespace-nowrap">
+                            KES {formatKes(band.taxKes)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <ul className="mt-3 space-y-1.5 border-t border-[#DCD5C9] pt-3 text-[0.9rem] text-[#3E434C]">
+                      {PAYSLIP_STATUTORY_CITATIONS.map((c) => (
+                        <li key={c.id}>
+                          <strong className="font-mono-tech text-[11px] text-[#0E1013]">
+                            {c.label}:
+                          </strong>{' '}
+                          {c.statute}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
               </div>
-            </details>
-          </div>
-        </div>
+            </div>
+          ) : (
+            /* Tab 2: kWh-driven KPLC Fuel Cost Charge (zero invented base tariffs) */
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+              <div className="lg:col-span-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label
+                    htmlFor="kplc-kwh-input"
+                    className="font-mono-tech text-[11.5px] font-semibold text-[#0E1013]"
+                  >
+                    {copy.kplcUnitsLabel}
+                  </label>
+                  <div className="flex min-h-[44px] items-center border border-[#0E1013] bg-[#FAF6EE] px-3">
+                    <input
+                      id="kplc-kwh-input"
+                      type="number"
+                      inputMode="numeric"
+                      min={KPLC_FUEL_CHARGE.minKwh}
+                      max={KPLC_FUEL_CHARGE.maxKwh}
+                      step={KPLC_FUEL_CHARGE.stepKwh}
+                      value={kplcKwh}
+                      onChange={(e) => handleKwhInput(e.target.value)}
+                      className="civic-number-input font-mono-tech w-20 bg-transparent text-right text-[15px] font-semibold text-[#0E1013] focus:outline-none"
+                    />
+                    <span className="font-mono-tech ml-1.5 text-[11px] text-[#5C626E]">kWh</span>
+                  </div>
+                </div>
+
+                <input
+                  type="range"
+                  aria-label={copy.kplcUnitsLabel}
+                  min={KPLC_FUEL_CHARGE.minKwh}
+                  max={KPLC_FUEL_CHARGE.maxKwh}
+                  step={KPLC_FUEL_CHARGE.stepKwh}
+                  value={kplcKwh}
+                  onPointerDown={() => setDragging(true)}
+                  onPointerUp={() => setDragging(false)}
+                  onPointerCancel={() => setDragging(false)}
+                  onChange={(e) => onChangeKplcKwh(Number(e.target.value))}
+                  style={{ '--slider-pct': `${kplcPct}%` } as CSSProperties}
+                  className="ledger-slider mt-3"
+                />
+                <div className="font-mono-tech flex justify-between text-[10.5px] text-[#5C626E]">
+                  <span>{KPLC_FUEL_CHARGE.minKwh} kWh</span>
+                  <span>{KPLC_FUEL_CHARGE.maxKwh} kWh</span>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {KPLC_FUEL_CHARGE.presets.map((preset) => {
+                    const active = kplcKwh === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChangeKplcKwh(preset)}
+                        className={`font-mono-tech min-h-[44px] cursor-pointer border px-3.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                          active
+                            ? 'border-[#8C2D19] bg-[#8C2D19] text-[#FDFBF7]'
+                            : 'border-[#DCD5C9] bg-[#FAF6EE] text-[#0E1013] hover:border-[#0E1013]'
+                        }`}
+                      >
+                        {preset} kWh
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="border-b border-[#DCD5C9] pb-4">
+                  <p className="font-mono-tech text-[11px] uppercase tracking-[0.06em] text-[#5C626E]">
+                    {copy.kplcChargeLabel}
+                  </p>
+                  <p className="font-mono-tech mt-1 text-[clamp(2.1rem,4.4vw,3.3rem)] leading-none font-bold text-[#8C2D19]">
+                    KES {renderNumber(fuelChargeKes, 2)}
+                  </p>
+                  <p className="font-mono-tech mt-2 text-[12px] text-[#3E434C]">
+                    {copy.kplcPerUnitNote}
+                  </p>
+                </div>
+
+                {/* Proportional meter relative to 250 kWh household benchmark */}
+                <div className="mt-4">
+                  <div className="h-3.5 w-full overflow-hidden border border-[#0E1013]/20 bg-[#F4F0E8]">
+                    <span
+                      className={`block h-full bg-[#8C2D19] ${
+                        dragging || isLite ? 'ink-bar-instant' : 'ink-bar-smooth'
+                      }`}
+                      style={{ width: `${Math.min(100, (kplcKwh / 250) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="font-mono-tech mt-1 flex justify-between text-[10px] text-[#5C626E]">
+                    <span>0 kWh</span>
+                    <span>100 kWh</span>
+                    <span>250 kWh+</span>
+                  </div>
+                </div>
+
+                <dl className="mt-4 divide-y divide-[#DCD5C9] border-t border-b border-[#DCD5C9] font-mono-tech text-[12.5px]">
+                  {KPLC_TIERS.map((kwh) => {
+                    const matched = kplcKwh === kwh;
+                    return (
+                      <div
+                        key={kwh}
+                        className={`grid grid-cols-[1fr_auto] items-center gap-3 px-2 py-2.5 ${
+                          matched ? 'bg-[#F8EFEC]' : ''
+                        }`}
+                      >
+                        <dt className={matched ? 'font-semibold text-[#8C2D19]' : 'text-[#3E434C]'}>
+                          {kwh} kWh {lang === 'sw' ? 'tozo ya mafuta' : 'pass-through'}
+                        </dt>
+                        <dd className="font-semibold text-[#0E1013] whitespace-nowrap">
+                          KES {formatKes(computeKplcFuelCharge(kwh), true)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+
+                <p className="font-mono-tech mt-3 text-[11px] leading-[1.5] text-[#5C626E]">
+                  {lang === 'sw' ? 'Chanzo' : 'Source'}: {KPLC_FUEL_CHARGE.citation}
+                </p>
+                <p className="mt-2 text-[0.92rem] leading-[1.5] text-[#3E434C]">
+                  {copy.kplcBaseTariffNote}
+                </p>
+              </div>
+            </div>
+          )}
+        </m.div>
+
+        {/* 1-Line Pump Fuel note below tabs (zero unverified rates) */}
+        <p className="font-mono-tech mt-4 border-t border-[#DCD5C9] pt-3 text-[11.5px] text-[#5C626E]">
+          {copy.moneyPumpNote}
+        </p>
       </div>
     </section>
   );

@@ -1,233 +1,295 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
-  OFFICIAL_INDEX_NAMES,
-  REAL_ABSTENTION_SPECIMENS,
-} from '../data/realLandingData';
-import { playStampThud } from '../utils/deskAudio';
-import { VerdictStamp } from './BroadsideMarks';
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { m } from 'motion/react';
+import type { UiCopy, UiLang } from '../data/i18nCopy';
+import { OFFICIAL_INDEX_NAMES, REFUSAL_SPECIMENS } from '../data/realLandingData';
+import { playPaperRustle, playStampThud } from '../utils/deskAudio';
 
 interface AbstentionBandProps {
   copy: UiCopy;
   lang: UiLang;
-  activeAbstentionId: string;
-  onSelectAbstention: (id: string) => void;
-  customAbstentionQuery: string | null;
-  animKey: number;
+  activeRefusalId: string;
+  onSelectRefusal: (id: string) => void;
+  customQuery: string | null;
   soundEnabled: boolean;
-  staticMode: boolean;
+  isLite: boolean;
 }
 
 export function AbstentionBand({
   copy,
   lang,
-  activeAbstentionId,
-  onSelectAbstention,
-  customAbstentionQuery,
-  animKey,
+  activeRefusalId,
+  onSelectRefusal,
+  customQuery,
   soundEnabled,
-  staticMode,
+  isLite,
 }: AbstentionBandProps) {
-  const activePreset =
-    REAL_ABSTENTION_SPECIMENS.find((s) => s.id === activeAbstentionId) ??
-    REAL_ABSTENTION_SPECIMENS[0];
-
-  const isCustom = Boolean(customAbstentionQuery);
-  const displayQuery = customAbstentionQuery ?? activePreset.query;
-  const displayWhy = isCustom
-    ? lang === 'sw'
-      ? 'Hakuna kumbukumbu inayolingana na swali hili kwenye faharasa ya sampuli za ukurasa huu. Receipts hukataa kukisia au kubuni nambari isiyothibitishwa.'
-      : 'No primary record matched this query inside the curated landing-page index. Receipts refuses to guess, extrapolate, or invent an unverified figure.'
-    : activePreset.whyAbstained;
-  const displayClosest = isCustom
-    ? lang === 'sw'
-      ? 'Jaribu mfano wa Affordable Housing, kaunti yoyote (001–047), EPRA Desemba 2025, au hesabu ya mshahara.'
-      : 'Available on this preview: 3 verified PDF proof specimens, all 47 OAG FY 2022/23 counties, and the statutory payslip calculator.'
-    : activePreset.closestRecordNote;
-
-  // Razor-sharp <=400ms sweep across all 5 official indexes
-  const [scannedCount, setScannedCount] = useState<number>(
-    staticMode ? OFFICIAL_INDEX_NAMES.length : 0,
+  const activeIdx = Math.max(
+    0,
+    REFUSAL_SPECIMENS.findIndex((s) => s.id === activeRefusalId),
   );
-  const [settled, setSettled] = useState<boolean>(staticMode);
-  const soundPlayedKey = useRef<number | null>(null);
+  const active = REFUSAL_SPECIMENS[activeIdx];
+  const nextOne = REFUSAL_SPECIMENS[(activeIdx + 1) % REFUSAL_SPECIMENS.length];
+  const nextTwo = REFUSAL_SPECIMENS[(activeIdx + 2) % REFUSAL_SPECIMENS.length];
+
+  const [stampKey, setStampKey] = useState(0);
+  const swipeStartRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (staticMode) {
-      setScannedCount(OFFICIAL_INDEX_NAMES.length);
-      setSettled(true);
-      return;
+    if (isLite) return;
+    setStampKey((k) => k + 1);
+  }, [activeRefusalId, customQuery, isLite]);
+
+  const handleSelect = (id: string) => {
+    if (id === activeRefusalId && !customQuery) return;
+    if (soundEnabled) {
+      playPaperRustle();
+      window.setTimeout(() => playStampThud(), 220);
     }
-    setScannedCount(0);
-    setSettled(false);
-    const timers: number[] = [];
-    for (let i = 1; i <= OFFICIAL_INDEX_NAMES.length; i++) {
-      timers.push(window.setTimeout(() => setScannedCount(i), i * 65));
+    onSelectRefusal(id);
+  };
+
+  const handleStackKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleSelect(nextOne.id);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handleSelect(nextTwo.id);
     }
-    timers.push(
-      window.setTimeout(() => {
-        setSettled(true);
-        if (soundEnabled && animKey > 0 && soundPlayedKey.current !== animKey) {
-          soundPlayedKey.current = animKey;
-          playStampThud();
-        }
-      }, 360),
-    );
-    return () => {
-      for (const id of timers) window.clearTimeout(id);
-    };
-  }, [activeAbstentionId, customAbstentionQuery, animKey, staticMode, soundEnabled]);
+  };
+
+  const handleSwipeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      swipeStartRef.current = e.clientX;
+    }
+  };
+
+  const handleSwipeEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (swipeStartRef.current === null) return;
+    const dx = e.clientX - swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (Math.abs(dx) > 48) {
+      handleSelect(dx < 0 ? nextOne.id : nextTwo.id);
+    }
+  };
+
+  const displayQuery = customQuery
+    ? customQuery
+    : lang === 'sw'
+      ? active.querySw
+      : active.query;
+
+  const displayWhy = customQuery
+    ? lang === 'sw'
+      ? 'Hakuna kumbukumbu rasmi iliyolingana na swali hili kwenye faharasa ya sampuli za ukurasa huu. Kenya Receipts haikisi wala kutumia mitandao ya kijamii kama ushahidi.'
+      : 'Zero primary matches found for this query inside the curated index. Kenya Receipts refuses to guess, extrapolate, or cite social media as evidence.'
+    : lang === 'sw'
+      ? active.whyAbstainedSw
+      : active.whyAbstained;
+
+  const displayClosest = customQuery
+    ? lang === 'sw'
+      ? '0 mawiano rasmi. Jaribu Nyumba Nafuu, EPRA +342c/kWh, au kaunti yoyote (001–047).'
+      : '0 primary warrants found. Available verified samples: Housing, EPRA Dec 2025, and 47 OAG counties.'
+    : lang === 'sw'
+      ? active.closestRecordNoteSw
+      : active.closestRecordNote;
+
+  const displayStamp = lang === 'sw' ? active.stampTextSw : active.stampText;
 
   return (
     <section
       id="not-in-the-record"
-      aria-labelledby="abstention-heading"
-      className="relative flex min-h-[85dvh] w-full items-center overflow-hidden bg-[#0B0D10] py-20 text-[#FBF9F5] sm:py-28"
+      aria-labelledby="refusal-heading"
+      className="relative w-full scroll-mt-[72px] overflow-hidden bg-[#121417] py-16 text-[#F4F0E8] sm:py-20"
     >
-      {/* Atmospheric radial depth vignette + optional darkroom grain texture (skipped under Save-Data) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 60% 55% at 84% 78%, rgba(140, 45, 25, 0.16) 0%, transparent 65%), radial-gradient(ellipse 55% 50% at 14% 18%, rgba(77, 85, 98, 0.16) 0%, transparent 62%)',
-        }}
-      />
-      {!staticMode && (
+      {/* Archival darkroom grain backdrop on capable tiers (zero neon glow) */}
+      {!isLite && (
         <img
           src="/media/textures/obsidian-darkroom.webp"
           alt=""
           aria-hidden="true"
-          loading="lazy"
           referrerPolicy="no-referrer"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 mix-blend-screen select-none"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.16] select-none"
         />
       )}
 
-      <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="max-w-3xl">
-          <p className="font-mono-tech text-[11px] font-medium tracking-[0.06em] text-[#C7CDD6]">
-            03 · {copy.band3Kicker}
-          </p>
-          <h2
-            id="abstention-heading"
-            className="font-display mt-3 text-[2.25rem] leading-[1.04] font-bold tracking-[-0.025em] text-[#FBF9F5] sm:text-[3.4rem]"
-          >
-            {copy.band3Heading}
-          </h2>
-          <p className="mt-4 max-w-2xl text-[1.06rem] leading-[1.6] tracking-[0.008em] text-[#D7D2C8]">
-            {copy.band3Subtitle}
-          </p>
-        </div>
+      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
+          {/* Left 5 cols: Editorial manifesto + 3-Step Covenant Cards */}
+          <div className="lg:col-span-5">
+            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA8C7]">
+              {copy.refusalEyebrow}
+            </p>
+            <h2
+              id="refusal-heading"
+              className="font-display mt-2.5 text-[2rem] leading-[1.08] font-bold tracking-[-0.02em] text-[#F4F0E8] sm:text-[2.55rem]"
+            >
+              {copy.refusalHeading}
+            </h2>
+            <p className="font-body mt-3.5 text-[1.02rem] leading-[1.6] tracking-[0.008em] text-[#A6ACB8]">
+              {copy.refusalSubhead}
+            </p>
 
-        {/* Floating glass rumor chips */}
-        <div
-          role="tablist"
-          aria-label="Corpus-tested abstention queries"
-          className="mt-8 flex flex-wrap gap-2.5"
-        >
-          {REAL_ABSTENTION_SPECIMENS.map((item) => {
-            const isActive = !isCustom && item.id === activePreset.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onSelectAbstention(item.id)}
-                className={`font-mono-tech relative min-h-[44px] shrink-0 cursor-pointer rounded-full px-5 text-[12px] whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'font-semibold text-[#0B0D10]'
-                    : 'border border-white/16 bg-white/6 text-[#E2DFD7] backdrop-blur-md hover:border-white/35 hover:bg-white/12'
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="activeAbstentionChip"
-                    transition={
-                      staticMode
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 340, damping: 28 }
-                    }
-                    className="absolute inset-0 rounded-full bg-[#FBF9F5]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">{item.chipLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Elevated dark dossier */}
-        <div className="mt-8 rounded-[8px] border border-white/12 bg-[#12151A]/85 p-6 shadow-[0_30px_70px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:p-9">
-          {/* 5 official indexes sweep strip (<=360ms total) */}
-          <div
-            aria-label={copy.band3CheckingLabel}
-            className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/10 pb-5"
-          >
-            {OFFICIAL_INDEX_NAMES.map((name, idx) => {
-              const checked = idx < scannedCount;
-              return (
-                <span
-                  key={name}
-                  className={`font-mono-tech text-[11px] tracking-[0.06em] whitespace-nowrap transition-colors ${
-                    checked ? 'text-[#FBF9F5]' : 'text-[#6B707B]'
-                  }`}
+            <div className="mt-6 space-y-2.5">
+              {copy.covenants.map((cov) => (
+                <div
+                  key={cov.num}
+                  className="border border-[#2C313A] bg-[#1B1E23]/95 p-4"
                 >
-                  {checked ? `${name} · 0` : name}
-                </span>
-              );
-            })}
+                  <p className="font-mono-tech text-[11px] font-semibold text-[#D49456]">
+                    {cov.num} · {cov.title}
+                  </p>
+                  <p className="mt-1 text-[0.93rem] leading-[1.5] text-[#F4F0E8]/85">
+                    {cov.body}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7">
-              <p className="font-mono-tech text-[11px] tracking-[0.05em] text-[#9EA6B3]">
-                {isCustom ? copy.band3CustomLabel : `${activePreset.lang.toUpperCase()} query`}
-              </p>
-              <p className="font-display mt-2 text-[1.5rem] leading-[1.24] tracking-[0.005em] text-[#FBF9F5] sm:text-[1.95rem]">
-                “{displayQuery}”
-              </p>
-              <p className="mt-4 max-w-2xl text-[1.02rem] leading-[1.62] tracking-[0.008em] text-[#D7D2C8]">
-                {displayWhy}
-              </p>
-              <p className="font-mono-tech mt-5 border-t border-white/10 pt-3.5 text-[11.5px] leading-[1.5] text-[#9EA6B3]">
-                <span className="text-[#E2DFD7]">{copy.band3ClosestLabel}:</span>{' '}
-                {displayClosest}
-              </p>
+          {/* Right 7 cols: 3-Card Physical Stacked Refusal Deck (keyboard + swipe parity) */}
+          <div
+            className="lg:col-span-7"
+            onKeyDown={handleStackKeyDown}
+            onPointerDown={handleSwipeStart}
+            onPointerUp={handleSwipeEnd}
+          >
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Institutional refusal specimens"
+                className="flex items-end gap-1 overflow-x-auto no-scrollbar"
+              >
+                {REFUSAL_SPECIMENS.map((item) => {
+                  const isActive = !customQuery && item.id === active.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelect(item.id)}
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer border border-b-0 px-3 text-[11px] whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'relative z-20 -mb-px border-[#9AA8C7] bg-[#1B1E23] font-semibold text-[#F4F0E8]'
+                          : 'border-[#2C313A] bg-[#121417] text-[#A6ACB8] hover:text-[#F4F0E8]'
+                      }`}
+                    >
+                      <span className="mr-1.5 text-[#E07A68]">{item.deckIndex}</span>
+                      <span>{lang === 'sw' ? item.tabLabelSw : item.tabLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-mono-tech pb-2 text-[11px] font-semibold text-[#A6ACB8]">
+                {active.deckIndex} / 03
+              </span>
             </div>
 
-            <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:items-end lg:text-right">
-              <div>
-                <p className="font-mono-tech text-[clamp(3.2rem,6vw,5rem)] leading-none font-bold text-[#FBF9F5]">
-                  {settled ? '0' : '—'}
-                </p>
-                <p className="font-mono-tech mt-1 text-[12px] font-semibold tracking-[0.1em] text-[#C7CDD6]">
-                  {settled ? copy.band3MatchesLabel : `${copy.band3CheckingLabel}…`}
-                </p>
-              </div>
-              <motion.div
-                initial={staticMode ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.2 }}
-                animate={
-                  settled
-                    ? { opacity: 1, scale: 1 }
-                    : { opacity: 0, scale: 1.2 }
-                }
-                transition={
-                  staticMode
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 320, damping: 22 }
-                }
+            <div className="relative pr-4 pb-3 sm:pr-7 sm:pb-5">
+              {/* Peeking sheet +2 */}
+              <button
+                type="button"
+                aria-label={`${lang === 'sw' ? 'Fungua kadi' : 'View refusal card'} ${
+                  lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel
+                }`}
+                onClick={() => handleSelect(nextTwo.id)}
+                className="group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end border border-[#2C313A] bg-[#15181C] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
               >
-                <VerdictStamp
-                  verdict="Unverified"
-                  label={copy.band3StampLabel}
-                  angleDeg={1.2}
-                  darkSurface
-                />
-              </motion.div>
+                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#A6ACB8]/70 transition-colors [writing-mode:vertical-rl] group-hover:text-[#E07A68]">
+                  {nextTwo.deckIndex}
+                </span>
+              </button>
+              {/* Peeking sheet +1 */}
+              <button
+                type="button"
+                aria-label={`${lang === 'sw' ? 'Fungua kadi' : 'View refusal card'} ${
+                  lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel
+                }`}
+                onClick={() => handleSelect(nextOne.id)}
+                className="group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end border border-[#2C313A] bg-[#181B20] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
+              >
+                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#A6ACB8]/70 transition-colors [writing-mode:vertical-rl] group-hover:text-[#E07A68]">
+                  {nextOne.deckIndex}
+                </span>
+              </button>
+
+              {/* Active Front Refusal Card */}
+              <m.article
+                key={`${active.id}-${customQuery ?? 'preset'}`}
+                initial={isLite ? false : { opacity: 0.9, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: isLite ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 border border-[#9AA8C7]/65 bg-[#1B1E23] p-5 sm:p-7"
+                style={{
+                  boxShadow:
+                    '1px 1px 0 #2C313A, 4px 4px 0 #121417, 5px 5px 0 #2C313A',
+                }}
+              >
+                {/* Sequential 5-registry forensic audit sweep strip */}
+                <div className="font-mono-tech flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[#2C313A] pb-3.5 text-[10.5px] uppercase tracking-[0.06em] text-[#A6ACB8]">
+                  <span className="text-[#9AA8C7]">{copy.refusalCheckedLabel}:</span>
+                  {OFFICIAL_INDEX_NAMES.map((reg, idx) => (
+                    <span
+                      key={`${reg}-${stampKey}`}
+                      className={`whitespace-nowrap px-1.5 py-0.5 text-[#F4F0E8] ${
+                        isLite ? '' : 'audit-cell-sweep'
+                      }`}
+                      style={isLite ? undefined : { animationDelay: `${idx * 45}ms` }}
+                    >
+                      {reg} · 0
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
+                  <p className="font-mono-tech text-[1.1rem] font-semibold tracking-[0.06em] text-[#9AA8C7]">
+                    {copy.refusalZeroMatches}
+                  </p>
+                  <m.div
+                    key={stampKey}
+                    initial={isLite ? false : { scale: 1.14, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={
+                      isLite
+                        ? { duration: 0 }
+                        : {
+                            delay: 0.22,
+                            type: 'spring',
+                            stiffness: 460,
+                            damping: 26,
+                          }
+                    }
+                  >
+                    <span
+                      className="font-mono-tech inline-flex border-2 border-[#9AA8C7] bg-[#121417] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AA8C7]"
+                      style={{ boxShadow: 'inset 0 0 0 1px rgba(154,168,199,0.28)' }}
+                    >
+                      {displayStamp}
+                    </span>
+                  </m.div>
+                </div>
+
+                <h3 className="font-display mt-5 text-[1.45rem] leading-[1.24] font-semibold text-[#F4F0E8] sm:text-[1.7rem]">
+                  “{displayQuery}”
+                </h3>
+
+                <p className="font-body mt-4 text-[1.02rem] leading-[1.6] tracking-[0.008em] text-[#A6ACB8]">
+                  {displayWhy}
+                </p>
+
+                <div className="font-mono-tech mt-6 border-t border-[#2C313A] pt-4 text-[11.5px] leading-[1.5]">
+                  <span className="text-[#D49456]">{copy.refusalClosestLabel}:</span>{' '}
+                  <span className="text-[#F4F0E8]/90">{displayClosest}</span>
+                </div>
+              </m.article>
             </div>
           </div>
         </div>

@@ -4,346 +4,587 @@ export type UiLang = 'en' | 'sw';
 
 export interface UiCopy {
   brandName: string;
+  navItems: [string, string, string, string];
   soundOn: string;
   soundOff: string;
   soundAria: string;
   langSwitchAria: string;
-  heroHeadline: string;
-  heroSubline: string;
-  heroTruthLine: string;
-  askLabel: string;
-  askPlaceholder: string;
-  askSubmit: string;
-  askBadge: string;
-  askNoLockHint: string;
-  proofSectionLabel: string;
-  tapToInspectScan: string;
-  closeReader: string;
-  readerSheetHint: string;
-  verbatimRecordLabel: string;
-  verdictLabels: Record<Verdict, string>;
-  tearOffButton: string;
-  tearOffBusy: string;
-  exportReadyTitle: string;
-  downloadPng: string;
-  sharePng: string;
-  copyCitation: string;
+  mobileAskPill: string;
+
+  // Section 1: Hero & Light-Table Claim Desk
+  heroEyebrow: string;
+  heroH1: string;
+  heroSubhead: string;
+  composerCta: string;
+  composerFooterLeft: string;
+  composerChecksLeft: (n: number) => string;
+  composerNoLogin: string;
+  composerLimitNote: string;
+  noSocialOneLiner: string;
+  previewShareBtn: string;
+  copyCitationBtn: string;
   copiedLabel: string;
-  closeExport: string;
-  band2Kicker: string;
-  band2Heading: string;
-  atlasTitle: string;
+  openScanBtn: string;
+  loupeHint: string;
+  verbatimRecordLabel: string;
+  htmlFallbackNotice: string;
+  showScanFallback: string;
+  verdictLabels: Record<Verdict, string>;
+
+  // Rumor Tax bridge
+  bridgeHeading: string;
+  bridgeCols: [
+    { tag: string; title: string; body: string },
+    { tag: string; title: string; body: string },
+    { tag: string; title: string; body: string },
+  ];
+
+  // Section 2: Terracotta Manifesto
+  manifestoHeadline: string;
+  counterLabels: {
+    oag: string;
+    county_budgets: string;
+    treasury: string;
+    gazette: string;
+    hansard: string;
+    knbs_moh: string;
+  };
+  manifestoSummaryTag: string;
+
+  // Section 3: 47-County Atlas
+  atlasEyebrow: string;
+  atlasHeading: string;
   atlasSubtitle: string;
-  atlasSearchPlaceholder: string;
-  atlasAllRegions: string;
+  atlasQuickCompare: string;
+  atlasSelectPlaceholder: string;
+  atlasToggle2D: string;
+  atlasToggle3D: string;
   atlasLegendTitle: string;
   atlasLegendExceeded: string;
   atlasLegendMidHigh: string;
   atlasLegendMidLow: string;
   atlasLegendDeep: string;
   atlasLegendNotSubmitted: string;
+  atlasCompareBtn: string;
+  atlasLockedBanner: (name: string) => string;
+  atlasCancelCompare: string;
   atlasBudgeted: string;
   atlasActual: string;
-  atlasVariance: string;
-  atlasCollection: string;
-  atlasCobLabel: string;
-  atlasCobBadge: string;
-  atlasPinButton: string;
-  atlasPinnedButton: string;
-  atlasCompareHeading: string;
-  atlasClearPin: string;
-  atlasNoMatches: string;
+  atlasShortfallPct: string;
+  atlasSourceAnchor: string;
+  atlasCobFy2526: string;
+  atlasNotYetIndexed: string;
   atlasNotSubmittedTitle: string;
   atlasNotSubmittedBody: string;
-  payslipTitle: string;
-  payslipSubtitle: string;
+  atlasCompareTitle: string;
+  atlasCopyComparison: string;
+  atlasPickDiffB: string;
+  atlasDone: string;
+
+  // Section 4: Refusal Stack
+  refusalEyebrow: string;
+  refusalHeading: string;
+  refusalSubhead: string;
+  covenants: [
+    { num: string; title: string; body: string },
+    { num: string; title: string; body: string },
+    { num: string; title: string; body: string },
+  ];
+  refusalZeroMatches: string;
+  refusalCheckedLabel: string;
+  refusalClosestLabel: string;
+
+  // Section 5: Everyday Kenyan Money
+  moneyEyebrow: string;
+  moneyHeading: string;
+  moneySubhead: string;
+  moneyTabPayslip: string;
+  moneyTabKplc: string;
+  moneyPumpNote: string;
   payslipGrossLabel: string;
   payslipNetPayLabel: string;
   payslipTakeHomeShare: string;
   payslipDeductionsLabel: string;
   payslipTaxableLabel: string;
   payslipReliefLabel: string;
-  payslipBreakdownSummary: string;
-  payslipEffectiveLabel: string;
-  payslipLegendNet: string;
-  payslipLegendPaye: string;
-  payslipLegendNssf: string;
-  payslipLegendSha: string;
-  payslipLegendAhl: string;
-  band3Kicker: string;
-  band3Heading: string;
-  band3Subtitle: string;
-  band3MatchesLabel: string;
-  band3StampLabel: string;
-  band3ClosestLabel: string;
-  band3CheckingLabel: string;
-  band3CustomLabel: string;
-  band4Cta: string;
-  band4PartnerLink: string;
-  band4PartnerTitle: string;
-  band4PartnerBody: string;
-  band4Colophon: string;
-  routeNoticeHero: string;
-  routeNoticeCounty: string;
-  routeNoticePayslip: string;
+  payslipRulesSummary: string;
+  kplcUnitsLabel: string;
+  kplcChargeLabel: string;
+  kplcPerUnitNote: string;
+  kplcBaseTariffNote: string;
+
+  // Section 6: Registry, Access Tiers, Founder & FAQ
+  registryEyebrow: string;
+  registryHeading: string;
+  registryExclusionStamp: string;
+  registryPagesUnit: string;
+  tiersEyebrow: string;
+  tiersHeading: string;
+  tierLiveBadge: string;
+  tierWaitlistBadge: string;
+  tierCtaWaitlist: string;
+  waitlistEmailPlaceholder: string;
+  waitlistSubmit: string;
+  waitlistCheckBrief: string;
+  waitlistCheckEarly: string;
+  waitlistSuccess: string;
+  waitlistDuplicate: string;
+  waitlistInvalid: string;
+  founderQuote: string;
+  founderSummary: string;
+  founderSignature: string;
+  founderParagraphs: string[];
+  faqHeading: string;
+
+  // Section 7: Closing Claim Press & Colophon
+  closingEyebrow: string;
+  closingHeading: string;
+  closingPlaceholder: string;
+  closingLinks: {
+    sources: string;
+    counties: string;
+    methods: string;
+    privacy: string;
+  };
+  methodsTitle: string;
+  methodsBody: string;
+  privacyTitle: string;
+  privacyBody: string;
+
+  // Overlays
+  lightboxTitle: string;
+  shareReceiptBtn: string;
+  shareWhatsApp: string;
+  sharePostX: string;
+  shareCopyLink: string;
+  shareDevice: string;
+  shareCopiedLink: string;
+  shareBlockedNotice: string;
+  downloadPng: string;
+  dismissLabel: string;
+  scanLoupeHint: string;
+  closeLabel: string;
+  mobileDeskTitle: string;
+
+  // Route feedback notices
+  routeNoticeHero: (tab: string) => string;
+  routeNoticeCounty: (name: string) => string;
+  routeNoticePayslip: (gross: string) => string;
+  routeNoticeKplc: string;
   routeNoticeAbstain: string;
-  specimenTabLabels: Record<string, string>;
-  hudShortLabels: Record<string, string>;
-  hudAsk: string;
-  hudTear: string;
-  hudSpecimens: string;
-  drawerHeading: string;
-  drawerQuickLabel: string;
-  reStampLabel: string;
-  reStampHolding: string;
-  realityBarLabel: string;
-  interludePrefix: string;
-  interludeEmphasis: string;
-  interludeSuffix: string;
-  chapterNames: string[];
 }
 
 export const UI_COPY: Record<UiLang, UiCopy> = {
   en: {
     brandName: 'Kenya Receipts',
-    soundOn: 'Sound On',
-    soundOff: 'Desk Sound',
-    soundAria: 'Toggle desk stamp sound effect',
-    langSwitchAria: 'Switch interface language',
-    heroHeadline: "Ask Kenya's public record. Get the receipt.",
-    heroSubline:
-      "The number, the exact page, and the missing piece — straight from Kenya's official record.",
-    heroTruthLine:
-      'Every quote shown is verified against the cited official Kenyan public record.',
-    askLabel: 'Ask a public claim',
-    askPlaceholder: 'Try "affordable housing", "Mombasa revenue", or "salary 120000"…',
-    askSubmit: 'Get receipt',
-    askBadge: '3 free checks daily · No login required',
-    askNoLockHint: 'Open preview — explore all specimens freely.',
-    proofSectionLabel: 'Real official page proof',
-    tapToInspectScan: 'Open full-width scan',
-    closeReader: 'Close',
-    readerSheetHint: 'Scroll horizontally to inspect printed figures at full legibility.',
+    navItems: ['01 The record', '02 47 Counties', '03 Not in the record', '04 Statutory math'],
+    soundOn: 'Sound: On',
+    soundOff: 'Sound: Off',
+    soundAria: 'Toggle desk stamp and paper sound effects',
+    langSwitchAria: 'Switch language between English and Swahili',
+    mobileAskPill: 'Ask a claim',
+
+    heroEyebrow: 'PRIMARY KENYAN RECORDS · ZERO SOCIAL MEDIA',
+    heroH1: 'Claims fly fast in Kenya. Settle them with the official page.',
+    heroSubhead:
+      'Public debates get flooded with cropped screenshots and invented numbers. Paste any budget, bill, tariff, or speech claim — we check 93 official Kenyan filings and return the verbatim quote and page number.',
+    composerCta: 'Pull the receipt →',
+    composerFooterLeft: '93 official filings',
+    composerChecksLeft: (n) => `${n} free checks today`,
+    composerNoLogin: 'No login',
+    composerLimitNote: 'Daily preview limit reached — browse all verified proofs below.',
+    noSocialOneLiner:
+      'We never follow or trust social media — only primary records (Hansard, Kenya Gazette, OAG, CoB, National Treasury).',
+    previewShareBtn: 'Preview & share receipt',
+    copyCitationBtn: 'Copy citation',
+    copiedLabel: 'Citation copied',
+    openScanBtn: 'Open full-width scan',
+    loupeHint: 'Hover scan for 1.75× glass loupe',
     verbatimRecordLabel: 'Verbatim primary record',
+    htmlFallbackNotice: 'Lite / Save-Data mode — typeset official extract shown first.',
+    showScanFallback: 'Load scanned PDF excerpt',
     verdictLabels: {
       Supported: 'Supported',
       Contradicted: 'Contradicted',
       'Missing Context': 'Missing Context',
-      Unverified: 'Unverified — Not in the Record',
+      Unverified: 'Not in the Record',
       'On the Record': 'On the Record',
     },
-    tearOffButton: 'Tear off receipt (PNG)',
-    tearOffBusy: 'Preparing PNG…',
-    exportReadyTitle: 'Portrait broadside ready (1080×1350)',
-    downloadPng: 'Download PNG',
-    sharePng: 'Share',
-    copyCitation: 'Copy citation',
-    copiedLabel: 'Citation copied',
-    closeExport: 'Dismiss',
-    band2Kicker: 'Follow every shilling',
-    band2Heading: 'Check your county and your payslip.',
-    atlasTitle: '47-County Own-Source Revenue Atlas',
+
+    bridgeHeading: 'The rumor tax vs. the record',
+    bridgeCols: [
+      {
+        tag: '01 · VIRAL THREAD',
+        title: 'Cropped screenshot, zero page',
+        body: 'Recycled charts strip out the target, fiscal year, or footnote that flips the headline claim.',
+      },
+      {
+        tag: '02 · GENERIC CHATBOT',
+        title: 'Plausible summary, invented line',
+        body: 'Fluent prose blends press releases with blog guesses and rarely cites an actual printed PDF page.',
+      },
+      {
+        tag: '03 · KENYA RECEIPTS',
+        title: 'Verbatim quote, #page=N anchor',
+        body: 'Returns the exact official line from .go.ke filings — or honestly prints Not in the Record.',
+      },
+    ],
+
+    manifestoHeadline:
+      'Every figure traced to an official printed page. Zero social media. Zero guesswork.',
+    counterLabels: {
+      oag: 'OAG AUDITS',
+      county_budgets: 'COUNTY BUDGETS',
+      treasury: 'TREASURY ESTIMATES',
+      gazette: 'KENYA GAZETTE',
+      hansard: 'HANSARD & VOTES',
+      knbs_moh: 'KNBS & MOH',
+    },
+    manifestoSummaryTag: '18,698+ INDEXED PAGES · 93 FILINGS · 47 COUNTIES MAPPED · 2015–2026',
+
+    atlasEyebrow: '02 · 47 COUNTIES',
+    atlasHeading: 'Follow every county shilling.',
     atlasSubtitle:
-      'Audited FY 2022/23 own-source revenue from the Office of the Auditor-General. Select any county from the map or list to inspect and compare.',
-    atlasSearchPlaceholder: 'Search county name or code (e.g. Nairobi, 047)…',
-    atlasAllRegions: 'All',
+      'Audited FY 2022/23 own-source revenue from the Office of the Auditor-General. Select any county on the relief plinth or A–Z menu to inspect and compare.',
+    atlasQuickCompare: 'Try: Nairobi vs. Mombasa →',
+    atlasSelectPlaceholder: 'Select county (A–Z) ▾',
+    atlasToggle2D: '2D Map',
+    atlasToggle3D: '3D Relief',
     atlasLegendTitle: 'OAG collection %',
     atlasLegendExceeded: '100%+',
     atlasLegendMidHigh: '80–99%',
     atlasLegendMidLow: '60–79%',
     atlasLegendDeep: '<60%',
     atlasLegendNotSubmitted: 'No filing',
+    atlasCompareBtn: 'Compare',
+    atlasLockedBanner: (name) => `Locked: ${name} · Tap a second county`,
+    atlasCancelCompare: 'Cancel',
     atlasBudgeted: 'Budgeted OSR',
-    atlasActual: 'Actual OSR',
-    atlasVariance: 'Variance',
-    atlasCollection: 'Collection rate',
-    atlasCobLabel: 'COB FY 2024/25 development absorption',
-    atlasCobBadge: 'Indexing',
-    atlasPinButton: 'Pin to compare',
-    atlasPinnedButton: 'Pinned',
-    atlasCompareHeading: 'Side-by-side comparison',
-    atlasClearPin: 'Clear',
-    atlasNoMatches: 'No county matches your search.',
+    atlasActual: 'Actual collected',
+    atlasShortfallPct: '% met / shortfall',
+    atlasSourceAnchor: 'Primary source anchor',
+    atlasCobFy2526: 'CoB FY 2025/26 tables',
+    atlasNotYetIndexed: 'Not yet indexed',
     atlasNotSubmittedTitle: 'Did not submit financial statements',
     atlasNotSubmittedBody:
-      'The Office of the Auditor-General records no submitted FY 2022/23 financial statements for audit. Receipts never fills missing audits with zeros.',
-    payslipTitle: 'Monthly Statutory Payslip Tape',
-    payslipSubtitle:
-      'Slide or enter your monthly gross pay in Kenyan shillings. Every deduction updates instantly in plain arithmetic.',
+      'The Office of the Auditor-General records no submitted FY 2022/23 financial statements (#page=17). Missing audits are never filled with zeros.',
+    atlasCompareTitle: '2-County OAG Comparison',
+    atlasCopyComparison: 'Copy comparison citation',
+    atlasPickDiffB: 'Pick different County B',
+    atlasDone: 'Done',
+
+    refusalEyebrow: '03 · WHEN NO OFFICIAL RECORD EXISTS',
+    refusalHeading: "If it isn't on an official page, we don't claim it.",
+    refusalSubhead:
+      'Bring any claim you saw on X, WhatsApp, or TV — we check it strictly against official Kenyan filings. We never follow, scrape, or cite social media as evidence. When a notice is un-gazetted or an audit is un-tabled, you get an honest refusal.',
+    covenants: [
+      {
+        num: '01',
+        title: 'Official filings only',
+        body: 'We index primary .go.ke PDFs, Hansard, Kenya Gazette, OAG, CoB, and National Treasury estimates.',
+      },
+      {
+        num: '02',
+        title: 'Social media is never a source',
+        body: 'Test viral X or WhatsApp claims here anytime — we just never cite tweets, forwards, or blogs as proof.',
+      },
+      {
+        num: '03',
+        title: 'Honest abstention',
+        body: 'Zero primary matches returns Not in the Record, naming every registry checked.',
+      },
+    ],
+    refusalZeroMatches: '0 PRIMARY MATCHES',
+    refusalCheckedLabel: 'Registries checked',
+    refusalClosestLabel: 'Closest indexed record',
+
+    moneyEyebrow: '04 · EVERYDAY KENYAN MONEY',
+    moneyHeading: 'Statutory math pinned to the printed rule.',
+    moneySubhead:
+      'Check monthly payslip deductions or calculate the gazetted EPRA fuel energy cost charge per kWh. Zero invented rates.',
+    moneyTabPayslip: 'Payslip',
+    moneyTabKplc: 'KPLC Fuel Cost Charge',
+    moneyPumpNote:
+      'Pump fuel levy breakdown unlocks once the current EPRA Gazette notice is indexed.',
     payslipGrossLabel: 'Gross monthly pay (KES)',
     payslipNetPayLabel: 'Monthly take-home pay',
     payslipTakeHomeShare: 'of gross',
-    payslipDeductionsLabel: 'Total statutory deductions',
-    payslipTaxableLabel: 'Taxable pay after NSSF, SHA & AHL',
+    payslipDeductionsLabel: 'Total deductions',
+    payslipTaxableLabel: 'Taxable pay (after NSSF, SHA & AHL)',
     payslipReliefLabel: 'Personal relief',
-    payslipBreakdownSummary: 'Statutory rules & progressive PAYE breakdown',
-    payslipEffectiveLabel: 'Feb 2026 NSSF Year 4 · Tax Laws (Amendment) Act 2024',
-    payslipLegendNet: 'Take-Home',
-    payslipLegendPaye: 'PAYE',
-    payslipLegendNssf: 'NSSF',
-    payslipLegendSha: 'SHA',
-    payslipLegendAhl: 'Housing',
-    band3Kicker: 'What we refuse to do',
-    band3Heading: 'When the record is silent, we say so.',
-    band3Subtitle:
-      'Pick a real corpus-tested query below. Receipts checks the five official indexes and refuses to extrapolate or invent a number.',
-    band3MatchesLabel: '0 PRIMARY MATCHES',
-    band3StampLabel: 'UNVERIFIED — NOT IN THE RECORD',
-    band3ClosestLabel: 'Closest indexed record on file',
-    band3CheckingLabel: 'Scanning index',
-    band3CustomLabel: 'Your submitted query',
-    band4Cta: 'Check your first claim',
-    band4PartnerLink: 'For newsrooms & civic partners →',
-    band4PartnerTitle: 'Built for everyday citizens — ready for newsroom desks.',
-    band4PartnerBody:
-      'Journalists, civic researchers, and public-interest teams can reach Kenya Receipts at kenyareceipts.com for bulk record citations, verification methodology notes, and structured county datasets.',
-    band4Colophon: 'kenyareceipts.com · Official primary records, verbatim with #page=N anchors.',
-    routeNoticeHero: 'Matched verified specimen in the proof stage above.',
-    routeNoticeCounty: 'Opened audited OAG FY 2022/23 record in the 47-county atlas below.',
-    routeNoticePayslip: 'Updated statutory arithmetic in the payslip tape below.',
-    routeNoticeAbstain: 'Outside the indexed specimens — routed honestly to Not in the Record.',
-    specimenTabLabels: {
-      'q24-affordable-housing': 'Affordable Housing',
-      'q23-nairobi-osr': 'Nairobi Revenue',
-      'q11-epra-fuel-charge': 'EPRA Electricity',
+    payslipRulesSummary: 'Statutory rules & progressive PAYE bands',
+    kplcUnitsLabel: 'Monthly electricity used (kWh)',
+    kplcChargeLabel: 'Fuel Energy Cost Charge',
+    kplcPerUnitNote: 'Exact rate: kWh × KES 3.42 (+342 Kenya cents/kWh)',
+    kplcBaseTariffNote:
+      'Full KES-to-token conversion requires the gazetted domestic base tariff band (excluded here so no unverified tariff is invented).',
+
+    registryEyebrow: '05 · INDEX & ACCESS',
+    registryHeading: 'What sits inside the record.',
+    registryExclusionStamp: '0 Social Media / 0 Unverified Blogs',
+    registryPagesUnit: 'pages',
+    tiersEyebrow: 'ACCESS TIERS',
+    tiersHeading: 'Free for citizens. Honest about Wave 3.',
+    tierLiveBadge: 'LIVE TODAY',
+    tierWaitlistBadge: 'WAVE 3 · WAITLIST',
+    tierCtaWaitlist: 'Join waitlist',
+    waitlistEmailPlaceholder: 'you@newsroom.co.ke',
+    waitlistSubmit: 'Join Wave 3',
+    waitlistCheckBrief: 'Weekly Record Brief updates',
+    waitlistCheckEarly: 'Pro Pass / Civic Desk early access',
+    waitlistSuccess: 'Added to Wave 3 early access preview (saved locally in this browser).',
+    waitlistDuplicate: 'Already subscribed in this browser preview.',
+    waitlistInvalid: 'Please enter a valid email address.',
+    founderQuote:
+      'Public arguments in Kenya should never hinge on who shouts loudest with a cropped screenshot. If a figure is true, it lives on an official printed page anyone can open and verify.',
+    founderSummary: 'A note from the founder — Why Kenya Receipts exists',
+    founderSignature: 'Peter, Founder · Kenya Receipts',
+    founderParagraphs: [
+      'Every budget season, the same cycle repeats across WhatsApp groups and X threads: a headline claim goes viral, a cropped chart answers it, and ordinary citizens have no fast way to open the underlying 400-page Auditor-General PDF or Kenya Gazette notice.',
+      'Kenya Receipts indexes those primary .go.ke filings word by word with #page=N anchors — and keeps a strict abstention rule so silence in the record stays silence.',
+    ],
+    faqHeading: 'Frequently asked questions',
+
+    closingEyebrow: 'LIVE CLAIM PRESS',
+    closingHeading: 'Test a claim right now.',
+    closingPlaceholder: 'Paste a claim, county name, or "salary 28000"…',
+    closingLinks: {
+      sources: 'Sources Indexed',
+      counties: '47 Counties',
+      methods: 'Methods & Corrections',
+      privacy: 'Privacy (DPA 2019)',
     },
-    hudShortLabels: {
-      'q24-affordable-housing': 'Housing',
-      'q23-nairobi-osr': 'Nairobi',
-      'q11-epra-fuel-charge': 'EPRA',
-    },
-    hudAsk: 'Ask a claim',
-    hudTear: 'Tear PNG',
-    hudSpecimens: 'Proofs',
-    drawerHeading: 'Search the curated public record',
-    drawerQuickLabel: 'Quick checks',
-    reStampLabel: 'Hold to re-stamp',
-    reStampHolding: 'Verifying…',
-    realityBarLabel: 'Recorded scale against target',
-    interludePrefix: 'Every figure traced to the',
-    interludeEmphasis: 'printed page.',
-    interludeSuffix: 'Never invented.',
-    chapterNames: ['01 Proof', '02 Counties', '03 Silence', '04 Payslip'],
+    methodsTitle: 'Methods & Corrections Policy',
+    methodsBody:
+      'Every receipt anchors strictly to printed .go.ke PDFs (OAG, CoB, National Treasury, Kenya Gazette, Parliament Hansard). Claims naming living politicians are never auto-published. Contradicted uses a stricter evidentiary bar and fails toward Missing Context or Not in the Record when fiscal years or notices are absent.',
+    privacyTitle: 'Privacy Notice (Kenya DPA 2019)',
+    privacyBody:
+      'Kenya Receipts requires no login for citizen checks. Your daily preview counter uses browser sessionStorage only, and Wave 3 waitlist entries in this build stay locally inside localStorage until backend verification is enabled.',
+
+    lightboxTitle: 'Tear-off broadside receipt (1080×1350)',
+    shareReceiptBtn: 'Share receipt ▾',
+    shareWhatsApp: 'Share to WhatsApp',
+    sharePostX: 'Post on X',
+    shareCopyLink: 'Copy receipt link',
+    shareDevice: 'Send PNG via device share…',
+    shareCopiedLink: '✓ Receipt link copied',
+    shareBlockedNotice: 'Published verified receipts only (Hard Rule 4).',
+    downloadPng: 'Download PNG',
+    dismissLabel: 'Dismiss',
+    scanLoupeHint: 'Drag horizontally to inspect the full printed line',
+    closeLabel: 'Close',
+    mobileDeskTitle: 'Check a claim against the record',
+
+    routeNoticeHero: (tab) => `Matched verified receipt: ${tab}. Opening proof stack above.`,
+    routeNoticeCounty: (name) => `Matched county audit: ${name} (OAG FY 2022/23). Jumping to atlas.`,
+    routeNoticePayslip: (gross) => `Updated statutory payslip calculator to ${gross}.`,
+    routeNoticeKplc: 'Opened EPRA Fuel Energy Cost Charge calculator (+342c/kWh).',
+    routeNoticeAbstain: 'No primary filing matched — routed honestly to Not in the Record.',
   },
   sw: {
     brandName: 'Kenya Receipts',
-    soundOn: 'Sauti Imewaka',
-    soundOff: 'Sauti ya Meza',
-    soundAria: 'Washa au zima sauti ya muhuri',
-    langSwitchAria: 'Badilisha lugha ya kiolesura',
-    heroHeadline: "Ask Kenya's public record. Get the receipt.",
-    heroSubline:
-      'Nambari, ukurasa halisi, na kipande kinachokosekana — moja kwa moja kutoka kumbukumbu rasmi za Kenya.',
-    heroTruthLine:
-      'Kila nukuu inayoonyeshwa imethibitishwa dhidi ya kumbukumbu rasmi ya umma ya Kenya iliyotajwa.',
-    askLabel: 'Uliza dai la umma',
-    askPlaceholder: 'Jaribu "affordable housing", "Mombasa revenue", au "salary 120000"…',
-    askSubmit: 'Pata risiti',
-    askBadge: 'Ukaguzi 3 wa bure kila siku · Hakuna kuingia',
-    askNoLockHint: 'Onyesho la wazi — chunguza mifano yote kwa uhuru.',
-    proofSectionLabel: 'Uthibitisho wa ukurasa rasmi halisi',
-    tapToInspectScan: 'Fungua nakala nzima',
-    closeReader: 'Funga',
-    readerSheetHint: 'Sogeza kushoto au kulia kusoma nambari zilizochapishwa kwa uwazi.',
-    verbatimRecordLabel: 'Nukuu halisi ya kumbukumbu (lugha ya asili)',
+    navItems: ['01 Rekodi', '02 Kaunti 47', '03 Haipo rekodini', '04 Hesabu'],
+    soundOn: 'Sauti: Washa',
+    soundOff: 'Sauti: Zima',
+    soundAria: 'Washa au zima sauti za muhuri na karatasi',
+    langSwitchAria: 'Badilisha lugha kati ya Kiingereza na Kiswahili',
+    mobileAskPill: 'Uliza dai',
+
+    heroEyebrow: 'REKODI RASMI ZA KENYA · SIFURI MITANDAO YA KIJAMII',
+    heroH1: 'Madai husambaa haraka Kenya. Yathibitishe kwa ukurasa rasmi.',
+    heroSubhead:
+      'Mijadala ya umma hufurika picha zilizokatwa na takwimu za kubuni. Bandika dai la bajeti, mswada, ushuru, au hotuba — tunakagua nyaraka 93 rasmi za Kenya na kurudisha nukuu halisi na ukurasa.',
+    composerCta: 'Vuta risiti →',
+    composerFooterLeft: 'Nyaraka 93 rasmi',
+    composerChecksLeft: (n) => `Ukaguzi ${n} wa bure leo`,
+    composerNoLogin: 'Bila kuingia',
+    composerLimitNote: 'Ukomo wa majaribio ya leo umefika — vinjari uthibitisho wote hapa chini.',
+    noSocialOneLiner:
+      'Hatufuati wala kuamini mitandao ya kijamii — rekodi rasmi pekee (Hansard, Gazeti la Kenya, OAG, CoB, Hazina ya Kitaifa).',
+    previewShareBtn: 'Hakiki & shiriki risiti',
+    copyCitationBtn: 'Nakili chanzo',
+    copiedLabel: 'Chanzo kimenakiliwa',
+    openScanBtn: 'Fungua nakala nzima',
+    loupeHint: 'Weka kielekezi kwa lenzi ya 1.75×',
+    verbatimRecordLabel: 'Nukuu halisi ya rekodi (lugha ya asili)',
+    htmlFallbackNotice: 'Hali ya Lite / Save-Data — dondoo iliyochapwa inaonyeshwa kwanza.',
+    showScanFallback: 'Pakia picha ya ukurasa wa PDF',
     verdictLabels: {
       Supported: 'Imethibitishwa',
       Contradicted: 'Imepingwa',
       'Missing Context': 'Inakosa Muktadha',
-      Unverified: 'Haijathibitishwa — Haipo Kumbukumbuni',
+      Unverified: 'Haipo Kumbukumbuni',
       'On the Record': 'Kwenye Kumbukumbu',
     },
-    tearOffButton: 'Chana risiti (PNG)',
-    tearOffBusy: 'Inatayarisha PNG…',
-    exportReadyTitle: 'Bango la picha liko tayari (1080×1350)',
-    downloadPng: 'Pakua PNG',
-    sharePng: 'Shiriki',
-    copyCitation: 'Nakili chanzo',
-    copiedLabel: 'Chanzo kimenakiliwa',
-    closeExport: 'Funga',
-    band2Kicker: 'Fuata kila shilingi',
-    band2Heading: 'Angalia kaunti yako na hati yako ya mshahara.',
-    atlasTitle: 'Ramani ya Mapato ya Kaunti 47',
+
+    bridgeHeading: 'Gharama ya uvumi dhidi ya rekodi',
+    bridgeCols: [
+      {
+        tag: '01 · UZI WA MTANDAO',
+        title: 'Picha iliyokatwa, bila ukurasa',
+        body: 'Chati zinazosambazwa huondoa lengo, mwaka wa fedha, au maelezo yanayobadilisha maana.',
+      },
+      {
+        tag: '02 · CHATBOT YA KAWAIDA',
+        title: 'Muhtasari mzuri, mstari wa kubuni',
+        body: 'Maneno laini huchanganya habari na makisio bila kurejelea ukurasa halisi wa PDF.',
+      },
+      {
+        tag: '03 · KENYA RECEIPTS',
+        title: 'Nukuu halisi, #page=N',
+        body: 'Hurejesha mstari halisi kutoka nyaraka za .go.ke — au kusema Haipo Kumbukumbuni.',
+      },
+    ],
+
+    manifestoHeadline:
+      'Kila nambari inarejelea ukurasa rasmi uliochapishwa. Hakuna mitandao ya kijamii. Hakuna kukisia.',
+    counterLabels: {
+      oag: 'UKAGUZI WA OAG',
+      county_budgets: 'BAJETI ZA KAUNTI',
+      treasury: 'MAKADIRIO YA HAZINA',
+      gazette: 'GAZETI LA KENYA',
+      hansard: 'HANSARD NA KURA',
+      knbs_moh: 'KNBS & MOH',
+    },
+    manifestoSummaryTag: 'KURASA 18,698+ · NYARAKA 93 · KAUNTI 47 · 2015–2026',
+
+    atlasEyebrow: '02 · KAUNTI 47',
+    atlasHeading: 'Fuata kila shilingi ya kaunti.',
     atlasSubtitle:
-      'Mapato ya ndani yaliyokaguliwa FY 2022/23 kutoka Ofisi ya Mkaguzi Mkuu (OAG). Chagua kaunti yoyote kwenye ramani au orodha kukagua na kulinganisha.',
-    atlasSearchPlaceholder: 'Tafuta jina la kaunti au nambari (mfano Nairobi, 047)…',
-    atlasAllRegions: 'Zote',
+      'Mapato ya ndani yaliyokaguliwa FY 2022/23 kutoka Ofisi ya Mkaguzi Mkuu (OAG). Chagua kaunti kwenye ramani ya 3D au orodha ya A–Z kukagua na kulinganisha.',
+    atlasQuickCompare: 'Jaribu: Nairobi vs. Mombasa →',
+    atlasSelectPlaceholder: 'Chagua kaunti (A–Z) ▾',
+    atlasToggle2D: 'Ramani 2D',
+    atlasToggle3D: 'Mandhari 3D',
     atlasLegendTitle: 'Ukusanyaji wa OAG %',
     atlasLegendExceeded: '100%+',
     atlasLegendMidHigh: '80–99%',
     atlasLegendMidLow: '60–79%',
     atlasLegendDeep: '<60%',
     atlasLegendNotSubmitted: 'Hakuna ripoti',
+    atlasCompareBtn: 'Linganisha',
+    atlasLockedBanner: (name) => `Imefungwa: ${name} · Gusa kaunti ya pili`,
+    atlasCancelCompare: 'Ghairi',
     atlasBudgeted: 'Lengo la bajeti',
     atlasActual: 'Mapato halisi',
-    atlasVariance: 'Tofauti',
-    atlasCollection: 'Kiwango cha ukusanyaji',
-    atlasCobLabel: 'Matumizi ya maendeleo ya COB FY 2024/25',
-    atlasCobBadge: 'Inapangwa',
-    atlasPinButton: 'Weka kulinganisha',
-    atlasPinnedButton: 'Imewekwa',
-    atlasCompareHeading: 'Ulinganisho wa kaunti mbili',
-    atlasClearPin: 'Ondoa',
-    atlasNoMatches: 'Hakuna kaunti inayolingana na utafutaji wako.',
+    atlasShortfallPct: '% lengo / upungufu',
+    atlasSourceAnchor: 'Chanzo kikuu',
+    atlasCobFy2526: 'Jedwali za CoB FY 2025/26',
+    atlasNotYetIndexed: 'Bado hazijaorodheshwa',
     atlasNotSubmittedTitle: 'Haikuwasilisha taarifa za fedha',
     atlasNotSubmittedBody:
-      'Ofisi ya Mkaguzi Mkuu haina taarifa za fedha za FY 2022/23 zilizowasilishwa kwa ukaguzi. Receipts haijazi sufuri kwa ripoti zisizowasilishwa.',
-    payslipTitle: 'Hesabu ya Mshahara na Makato ya Kisheria',
-    payslipSubtitle:
-      'Sogeza au andika mshahara wako wa jumla kwa shilingi za Kenya. Kila kato linasasishwa mara moja kwa hesabu sahihi.',
-    payslipGrossLabel: 'Mshahara wa jumla kwa mwezi (KES)',
-    payslipNetPayLabel: 'Mshahara wa mkononi kwa mwezi',
+      'Ofisi ya Mkaguzi Mkuu haina taarifa za fedha za FY 2022/23 (#page=17). Ripoti zisizowasilishwa hazijazwi sufuri.',
+    atlasCompareTitle: 'Ulinganisho wa Kaunti 2 (OAG)',
+    atlasCopyComparison: 'Nakili chanzo cha ulinganisho',
+    atlasPickDiffB: 'Chagua Kaunti B nyingine',
+    atlasDone: 'Maliza',
+
+    refusalEyebrow: '03 · REKODI RASMI ISIPOPATIKANA',
+    refusalHeading: 'Kama haiko kwenye ukurasa rasmi, hatuidai.',
+    refusalSubhead:
+      'Leta dai lolote uliloona X, WhatsApp, au TV — tunalikagua dhidi ya nyaraka rasmi za Kenya pekee. Hatufuati wala kutumia mitandao ya kijamii kama ushahidi. Kama notisi haijachapishwa au ukaguzi haujawasilishwa, unapata kataa ya uaminifu.',
+    covenants: [
+      {
+        num: '01',
+        title: 'Nyaraka rasmi pekee',
+        body: 'Tunahifadhi PDF za .go.ke, Hansard, Gazeti la Kenya, OAG, CoB, na makadirio ya Hazina ya Kitaifa.',
+      },
+      {
+        num: '02',
+        title: 'Mitandao ya kijamii si chanzo',
+        body: 'Kagua madai ya X au WhatsApp hapa — hatutumii jumbe au blogu kama uthibitisho.',
+      },
+      {
+        num: '03',
+        title: 'Kataa ya uaminifu',
+        body: 'Hakuna mawiano rasmi hurudisha Haipo Kumbukumbuni na kutaja faharasa zilizokaguliwa.',
+      },
+    ],
+    refusalZeroMatches: '0 MAWIANO RASMI',
+    refusalCheckedLabel: 'Faharasa zilizokaguliwa',
+    refusalClosestLabel: 'Rekodi ya karibu iliyopo',
+
+    moneyEyebrow: '04 · FEDHA ZA KILA SIKU',
+    moneyHeading: 'Hesabu ya kisheria iliyofungwa kwenye sheria.',
+    moneySubhead:
+      'Angalia makato ya mshahara kwa mwezi au kokotoa tozo rasmi ya mafuta ya umeme ya EPRA kwa kila kWh. Hakuna viwango vya kubuni.',
+    moneyTabPayslip: 'Mshahara',
+    moneyTabKplc: 'Tozo ya Mafuta KPLC',
+    moneyPumpNote:
+      'Mgawanyo wa kodi za mafuta ya pampu utafunguliwa notisi mpya ya Gazeti la EPRA itakapoorodheshwa.',
+    payslipGrossLabel: 'Mshahara wa jumla (KES)',
+    payslipNetPayLabel: 'Mshahara wa mkononi',
     payslipTakeHomeShare: 'ya jumla',
-    payslipDeductionsLabel: 'Jumla ya makato ya kisheria',
-    payslipTaxableLabel: 'Mapato yanayotozwa ushuru baada ya NSSF, SHA & AHL',
+    payslipDeductionsLabel: 'Jumla ya makato',
+    payslipTaxableLabel: 'Mapato yanayotozwa kodi (baada ya NSSF, SHA & AHL)',
     payslipReliefLabel: 'Nafuu ya ushuru',
-    payslipBreakdownSummary: 'Sheria za makato na mgawanyo wa PAYE',
-    payslipEffectiveLabel: 'NSSF Mwaka wa 4 (Feb 2026) · Sheria ya Marekebisho ya Kodi 2024',
-    payslipLegendNet: 'Mkononi',
-    payslipLegendPaye: 'PAYE',
-    payslipLegendNssf: 'NSSF',
-    payslipLegendSha: 'SHA',
-    payslipLegendAhl: 'Nyumba',
-    band3Kicker: 'Tunachokataa kufanya',
-    band3Heading: 'Kumbukumbu inapokuwa kimya, tunasema ukweli.',
-    band3Subtitle:
-      'Chagua swali halisi hapa chini. Receipts hukagua faharasa tano rasmi na hukataa kukisia au kubuni nambari.',
-    band3MatchesLabel: '0 MAWIANO RASMI',
-    band3StampLabel: 'HAIJATHIBITISHWA — HAIPO KUMBUKUMBUNI',
-    band3ClosestLabel: 'Kumbukumbu ya karibu iliyopo',
-    band3CheckingLabel: 'Inakagua faharasa',
-    band3CustomLabel: 'Swali ulilowasilisha',
-    band4Cta: 'Kagua dai lako la kwanza',
-    band4PartnerLink: 'Kwa vyumba vya habari na washirika →',
-    band4PartnerTitle: 'Imejengwa kwa wananchi — tayari kwa vyumba vya habari.',
-    band4PartnerBody:
-      'Waandishi wa habari, watafiti wa kiraia, na mashirika ya umma wanaweza kuwasiliana na Kenya Receipts kupitia kenyareceipts.com kwa nukuu za pamoja, mbinu za ukaguzi, na takwimu za kaunti.',
-    band4Colophon: 'kenyareceipts.com · Kumbukumbu rasmi za umma, nukuu halisi na #page=N.',
-    routeNoticeHero: 'Imelingana na mfano uliothibitishwa kwenye meza ya ushahidi hapo juu.',
-    routeNoticeCounty: 'Imefungua rekodi iliyokaguliwa ya OAG FY 2022/23 kwenye ramani ya kaunti 47.',
-    routeNoticePayslip: 'Imesasisha hesabu ya kisheria kwenye kikokotoo cha mshahara hapa chini.',
-    routeNoticeAbstain: 'Nje ya mifano iliyohifadhiwa — imepelekwa kwa uaminifu kwenye sehemu ya Haipo Kumbukumbuni.',
-    specimenTabLabels: {
-      'q24-affordable-housing': 'Nyumba Nafuu',
-      'q23-nairobi-osr': 'Mapato Nairobi',
-      'q11-epra-fuel-charge': 'Umeme EPRA',
+    payslipRulesSummary: 'Sheria za makato na viwango vya PAYE',
+    kplcUnitsLabel: 'Matumizi ya umeme (kWh)',
+    kplcChargeLabel: 'Tozo ya Mafuta ya Umeme',
+    kplcPerUnitNote: 'Kiwango halisi: kWh × KES 3.42 (senti +342/kWh)',
+    kplcBaseTariffNote:
+      'Ubadilishaji kamili wa pesa kuwa uniti unahitaji kiwango cha msingi kilichochapishwa kwenye Gazeti (kimeachwa ili kuzuia makisio).',
+
+    registryEyebrow: '05 · FAHARASA NA UFIKIAJI',
+    registryHeading: 'Vilivyomo ndani ya rekodi.',
+    registryExclusionStamp: '0 Mitandao ya Kijamii / 0 Blogu',
+    registryPagesUnit: 'kurasa',
+    tiersEyebrow: 'VIWANGO VYA UFIKIAJI',
+    tiersHeading: 'Bure kwa wananchi. Uwazi kuhusu Wave 3.',
+    tierLiveBadge: 'INAPATIKANA LEO',
+    tierWaitlistBadge: 'WAVE 3 · ORODHA YA KUSUBIRI',
+    tierCtaWaitlist: 'Jiunge na orodha',
+    waitlistEmailPlaceholder: 'wewe@chumba.co.ke',
+    waitlistSubmit: 'Jiunge Wave 3',
+    waitlistCheckBrief: 'Muhtasari wa Rekodi wa kila wiki',
+    waitlistCheckEarly: 'Ufikiaji wa mapema wa Pro / Civic Desk',
+    waitlistSuccess: 'Umeongezwa kwenye majaribio ya Wave 3 (imehifadhiwa kwenye kivinjari hiki).',
+    waitlistDuplicate: 'Barua pepe hii tayari ipo kwenye majaribio ya kivinjari hiki.',
+    waitlistInvalid: 'Tafadhali weka anwani sahihi ya barua pepe.',
+    founderQuote:
+      'Mijadala ya umma Kenya haifai kutegemea picha zilizokatwa. Kama takwimu ni ya kweli, imo kwenye ukurasa rasmi ambao mtu yeyote anaweza kuufungua na kuuthibitisha.',
+    founderSummary: 'Ujumbe kutoka kwa mwanzilishi — Kwa nini Kenya Receipts ipo',
+    founderSignature: 'Peter, Mwanzilishi · Kenya Receipts',
+    founderParagraphs: [
+      'Kila msimu wa bajeti, mzunguko uleule hujirudia kwenye WhatsApp na X: dai husambaa, chati iliyokatwa hujibu, na wananchi hawana njia ya haraka kufungua ripoti ya Mkaguzi Mkuu au Gazeti la Kenya.',
+      'Kenya Receipts huorodhesha nyaraka hizo za .go.ke neno kwa neno na nanga za #page=N — na kufuata sheria kali ya kukaa kimya rekodi isipokuwepo.',
+    ],
+    faqHeading: 'Maswali yanayoulizwa mara kwa mara',
+
+    closingEyebrow: 'CHOMBO CHA KUKAGUA DAI',
+    closingHeading: 'Jaribu dai sasa hivi.',
+    closingPlaceholder: 'Bandika dai, jina la kaunti, au "salary 28000"…',
+    closingLinks: {
+      sources: 'Vyanzo Vilivyoorodheshwa',
+      counties: 'Kaunti 47',
+      methods: 'Mbinu & Marekebisho',
+      privacy: 'Faragha (DPA 2019)',
     },
-    hudShortLabels: {
-      'q24-affordable-housing': 'Nyumba',
-      'q23-nairobi-osr': 'Nairobi',
-      'q11-epra-fuel-charge': 'EPRA',
-    },
-    hudAsk: 'Uliza dai',
-    hudTear: 'Chana PNG',
-    hudSpecimens: 'Mifano',
-    drawerHeading: 'Tafuta kwenye kumbukumbu za umma',
-    drawerQuickLabel: 'Mifano ya haraka',
-    reStampLabel: 'Shikilia kupiga muhuri',
-    reStampHolding: 'Inathibitisha…',
-    realityBarLabel: 'Utekelezaji halisi dhidi ya lengo',
-    interludePrefix: 'Kila nambari inatokana na',
-    interludeEmphasis: 'ukurasa uliochapishwa.',
-    interludeSuffix: 'Haijabuniwa.',
-    chapterNames: ['01 Ushahidi', '02 Kaunti', '03 Kimya', '04 Mshahara'],
+    methodsTitle: 'Sera ya Mbinu na Marekebisho',
+    methodsBody:
+      'Kila risiti inarejelea PDF rasmi za .go.ke (OAG, CoB, Hazina ya Kitaifa, Gazeti la Kenya, Hansard). Madai yanayotaja wanasiasa binafsi hayachapishwi otomatiki. Hukumu ya Imepingwa hutumia kigezo kikali zaidi.',
+    privacyTitle: 'Ilani ya Faragha (DPA 2019)',
+    privacyBody:
+      'Kenya Receipts haihitaji kuingia kwa ukaguzi wa wananchi. Hesabu ya majaribio ya kila siku na orodha ya Wave 3 zinahifadhiwa kwenye kivinjari chako pekee.',
+
+    lightboxTitle: 'Risiti ya kuchana (1080×1350)',
+    shareReceiptBtn: 'Shiriki risiti ▾',
+    shareWhatsApp: 'Shiriki WhatsApp',
+    sharePostX: 'Chapisha X',
+    shareCopyLink: 'Nakili kiungo cha risiti',
+    shareDevice: 'Tuma PNG kupitia kifaa…',
+    shareCopiedLink: '✓ Kiungo kimenakiliwa',
+    shareBlockedNotice: 'Risiti zilizothibitishwa na kuchapishwa pekee (Kanuni 4).',
+    downloadPng: 'Pakua PNG',
+    dismissLabel: 'Funga',
+    scanLoupeHint: 'Sogeza kushoto/kulia kukagua mstari kamili uliochapishwa',
+    closeLabel: 'Funga',
+    mobileDeskTitle: 'Kagua dai kwenye rekodi',
+
+    routeNoticeHero: (tab) => `Imelingana na risiti iliyothibitishwa: ${tab}.`,
+    routeNoticeCounty: (name) => `Imefungua rekodi ya kaunti: ${name} (OAG FY 2022/23).`,
+    routeNoticePayslip: (gross) => `Imesasisha hesabu ya mshahara hadi ${gross}.`,
+    routeNoticeKplc: 'Imefungua kikokotoo cha tozo ya mafuta ya umeme EPRA (+342c/kWh).',
+    routeNoticeAbstain: 'Hakuna nyaraka rasmi iliyolingana — imepelekwa Haipo Kumbukumbuni.',
   },
 };

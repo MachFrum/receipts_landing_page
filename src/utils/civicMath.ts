@@ -3,6 +3,7 @@ import {
   type CountyFiscalRecord,
 } from '../data/countyOagData';
 import {
+  KPLC_FUEL_CHARGE,
   PAYE_BANDS,
   PAYSLIP_RATES,
   type Verdict,
@@ -70,7 +71,6 @@ export function computePayslip(rawGrossKes: number): PayslipCalculation {
   const shaKes = round2(grossKes * PAYSLIP_RATES.shaRate);
   const housingLevyKes = round2(grossKes * PAYSLIP_RATES.housingLevyRate);
 
-  // Under Tax Laws (Amendment) Act 2024, NSSF, SHA, and AHL are allowable deductions before PAYE.
   const taxablePayKes = Math.max(0, round2(grossKes - nssfTotalKes - shaKes - housingLevyKes));
 
   let remaining = taxablePayKes;
@@ -115,55 +115,85 @@ export function computePayslip(rawGrossKes: number): PayslipCalculation {
   };
 }
 
-export const VERDICT_COLOR_VAR: Record<Verdict, string> = {
-  Supported: 'var(--verdict-supported)',
-  Contradicted: 'var(--verdict-contradicted)',
-  'Missing Context': 'var(--verdict-missing)',
-  Unverified: 'var(--verdict-unverified)',
-  'On the Record': 'var(--verdict-recordonly)',
-};
+export function computeKplcFuelCharge(kwh: number): number {
+  const safe = Number.isFinite(kwh) ? Math.max(0, kwh) : 0;
+  return round2(safe * KPLC_FUEL_CHARGE.ratePerKwhKes);
+}
 
 export const VERDICT_HEX: Record<Verdict, string> = {
   Supported: '#1F6B45',
   Contradicted: '#8C2D19',
-  'Missing Context': '#9A6314',
+  'Missing Context': '#8A560F',
   Unverified: '#4D5562',
-  'On the Record': '#0D5C63',
+  'On the Record': '#0A6C74',
 };
+
+export type ComposerMode = 'CHECK' | 'LOOK UP' | 'COMPUTE' | 'EXPLAIN';
+
+export function detectComposerMode(rawQuery: string): ComposerMode {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return 'CHECK';
+  if (
+    q.includes('salary') ||
+    q.includes('payslip') ||
+    q.includes('paye') ||
+    q.includes('nssf') ||
+    q.includes('sha') ||
+    q.includes('kwh') ||
+    q.includes('mshahara') ||
+    q.includes('calculate') ||
+    q.includes('compute')
+  ) {
+    return 'COMPUTE';
+  }
+  if (
+    q.startsWith('why') ||
+    q.startsWith('how does') ||
+    q.includes('explain') ||
+    q.includes('what is') ||
+    q.includes('kwa nini')
+  ) {
+    return 'EXPLAIN';
+  }
+  if (
+    COUNTY_FISCAL_RECORDS.some((c) => {
+      const name = c.name.toLowerCase();
+      return q.includes(name) || new RegExp(`\\b${c.code}\\b`).test(q);
+    }) &&
+    !q.includes('shortfall') &&
+    !q.includes('10.56')
+  ) {
+    return 'LOOK UP';
+  }
+  return 'CHECK';
+}
 
 export type QueryRouteResult =
   | { kind: 'hero'; specimenId: string }
   | { kind: 'county'; countyCode: string }
   | { kind: 'payslip'; parsedGrossKes?: number }
-  | { kind: 'abstain'; abstentionId?: string; customQuery: string };
+  | { kind: 'kplc'; parsedKwh?: number }
+  | { kind: 'abstain'; refusalId?: string; customQuery: string };
 
 export function matchQueryToRealRoute(rawQuery: string): QueryRouteResult {
   const trimmed = rawQuery.trim();
   const q = trimmed.toLowerCase();
 
-  // Check real abstention queries first so e.g. "EPRA January 2026" or "Nairobi 2023/24" abstain honestly
+  // Check explicit abstention cases first (future tariff, un-tabled FY 2025/26 audit, viral rumor)
   if (
-    (q.includes('epra') && (q.includes('2026') || q.includes('jan'))) ||
-    (q.includes('fuel') && q.includes('january 2026'))
+    q.includes('next month') ||
+    (q.includes('epra') && (q.includes('2026') || q.includes('jan') || q.includes('mwezi ujao')))
   ) {
-    return { kind: 'abstain', abstentionId: 'abstain-epra-jan-2026', customQuery: trimmed };
+    return { kind: 'abstain', refusalId: 'abstain-epra-next-month', customQuery: trimmed };
   }
-  if (
-    (q.includes('nairobi') && (q.includes('2023/24') || q.includes('2024/25'))) ||
-    (q.includes('osr') && q.includes('2023/24'))
-  ) {
-    return { kind: 'abstain', abstentionId: 'abstain-nairobi-osr-2324', customQuery: trimmed };
+  if (q.includes('nairobi') && (q.includes('2025/26') || q.includes('2023/24') || q.includes('2024/25'))) {
+    return { kind: 'abstain', refusalId: 'abstain-nairobi-osr-2526', customQuery: trimmed };
   }
-  if (
-    q.includes('sexual offences') ||
-    q.includes('kura') ||
-    q.includes('wabunge') ||
-    q.includes('30 septemba')
-  ) {
-    return { kind: 'abstain', abstentionId: 'abstain-hansard-sw', customQuery: trimmed };
+  if (q.includes('whatsapp') || q.includes('viral') || q.includes('state house') || q.includes('payout')) {
+    return { kind: 'abstain', refusalId: 'abstain-viral-social-claim', customQuery: trimmed };
   }
 
-  // Payslip / statutory arithmetic queries
+  // Payslip / statutory arithmetic
   if (
     q.includes('salary') ||
     q.includes('payslip') ||
@@ -195,13 +225,21 @@ export function matchQueryToRealRoute(rawQuery: string): QueryRouteResult {
     return { kind: 'payslip', parsedGrossKes };
   }
 
-  // Real hero specimen matches
+  // KPLC fuel energy cost charge compute
+  if ((q.includes('kplc') || q.includes('token') || q.includes('units')) && q.match(/\d+/)) {
+    const kwhMatch = q.match(/(\d{2,4})\s*kwh/);
+    const num = kwhMatch ? Number(kwhMatch[1]) : undefined;
+    return { kind: 'kplc', parsedKwh: num };
+  }
+
+  // Hero 3 verified specimens
   if (
     q.includes('housing') ||
     q.includes('200,000') ||
     q.includes('200000') ||
     q.includes('3,611') ||
     q.includes('3611') ||
+    q.includes('1.81') ||
     q.includes('nyumba')
   ) {
     return { kind: 'hero', specimenId: 'q24-affordable-housing' };
@@ -217,12 +255,13 @@ export function matchQueryToRealRoute(rawQuery: string): QueryRouteResult {
     return { kind: 'hero', specimenId: 'q11-epra-fuel-charge' };
   }
   if (
-    (q.includes('nairobi') && (q.includes('10.56') || q.includes('18.28') || q.includes('shortfall') || q.includes('own-source') || q.includes('osr')))
+    q.includes('nairobi') &&
+    (q.includes('10.56') || q.includes('18.28') || q.includes('shortfall') || q.includes('42%') || q.includes('own-source') || q.includes('osr'))
   ) {
     return { kind: 'hero', specimenId: 'q23-nairobi-osr' };
   }
 
-  // Match any of the 47 Kenyan counties by name or 3-digit code
+  // Match any of the 47 Kenyan counties by name or 3-digit code (including Isiolo 011 & Mombasa 001)
   const matchedCounty: CountyFiscalRecord | undefined = COUNTY_FISCAL_RECORDS.find((c) => {
     const cname = c.name.toLowerCase();
     const baseName = cname.replace(/\s+city$/, '');
@@ -246,25 +285,24 @@ export function buildCitationText(params: {
   quote: string;
   sourceTitle: string;
   pageAnchor: string;
+  shareUrl?: string;
 }): string {
   const anchorSuffix = params.pageAnchor.startsWith('#')
     ? ` (${params.pageAnchor})`
     : ` — ${params.pageAnchor}`;
-  return [
+  const lines = [
     `[${params.verdict.toUpperCase()}] "${params.claim}"`,
     `Record: "${params.quote}"`,
     `Source: ${params.sourceTitle}${anchorSuffix}`,
-    'Kenya Receipts · kenyareceipts.com',
-  ].join('\n');
+    params.shareUrl ? `Verify: ${params.shareUrl}` : 'Kenya Receipts · kenyareceipts.com',
+  ];
+  return lines.join('\n');
 }
 
-export function detectNativeSaveData(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return Boolean(conn?.saveData);
-}
-
-export function detectPrefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function getReceiptDeepLink(specimenId: string): string {
+  if (typeof window === 'undefined') {
+    return `https://kenyareceipts.com/#receipt=${encodeURIComponent(specimenId)}`;
+  }
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}#receipt=${encodeURIComponent(specimenId)}`;
 }

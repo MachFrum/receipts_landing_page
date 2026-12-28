@@ -1,151 +1,134 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AnimatePresence,
-  motion,
-  useScroll,
-  useTransform,
-} from 'motion/react';
-import {
-  Check,
-  Copy,
-  Download,
-  Maximize2,
-  RotateCcw,
-  Share2,
-  X,
-} from 'lucide-react';
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { m } from 'motion/react';
+import { Check, Copy, Maximize2, Share2 } from 'lucide-react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
+  COMPOSER_PLACEHOLDERS,
+  HERO_STARTERS,
   REAL_HERO_SPECIMENS,
   type RealHeroSpecimen,
 } from '../data/realLandingData';
-import { buildCitationText, VERDICT_HEX } from '../utils/civicMath';
-import { playStampThud } from '../utils/deskAudio';
 import {
-  canSharePngFile,
-  renderReceiptBroadsidePng,
-} from '../utils/receiptCanvas';
+  buildCitationText,
+  detectComposerMode,
+  getReceiptDeepLink,
+  VERDICT_HEX,
+} from '../utils/civicMath';
+import { playPaperRustle, playStampThud } from '../utils/deskAudio';
 import { VerdictStamp } from './BroadsideMarks';
 
 interface HeroProofStageProps {
   copy: UiCopy;
   lang: UiLang;
   activeSpecimenId: string;
-  animKey: number;
+  onSelectSpecimen: (id: string) => void;
+  onSubmitQuery: (query: string) => void;
+  checksRemaining: number;
+  routeNotice: string | null;
   soundEnabled: boolean;
-  staticMode: boolean;
-  onReplayStamp: () => void;
-  exportSignal: number;
-  onExportBusyChange: (busy: boolean) => void;
+  isLite: boolean;
+  onOpenLightbox: (specimen: RealHeroSpecimen) => void;
+  onOpenScanLoupe: (specimen: RealHeroSpecimen) => void;
+  inlineInputRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 const REALITY_BAR_DATA: Record<
   string,
-  { claimLabel: string; actualLabel: string; sharePct: number; ratioText: string; color: string }
+  {
+    claimLabel: string;
+    claimLabelSw: string;
+    actualLabel: string;
+    actualLabelSw: string;
+    sharePct: number;
+    ratioText: string;
+    ratioTextSw: string;
+    color: string;
+  }
 > = {
   'q24-affordable-housing': {
     claimLabel: 'Annual target: 200,000 units',
+    claimLabelSw: 'Lengo la mwaka: nyumba 200,000',
     actualLabel: 'Completed: 3,611 units',
+    actualLabelSw: 'Zilizokamilika: nyumba 3,611',
     sharePct: (3611 / 200000) * 100,
     ratioText: '1.81% delivered',
+    ratioTextSw: '1.81% imekamilika',
     color: '#8C2D19',
   },
   'q23-nairobi-osr': {
     claimLabel: 'Budgeted OSR: KES 18.28B',
+    claimLabelSw: 'Lengo la OSR: KES 18.28B',
     actualLabel: 'Collected: KES 10.56B',
+    actualLabelSw: 'Zilizokusanywa: KES 10.56B',
     sharePct: (10561592493 / 18277834347) * 100,
     ratioText: '57.8% of budget',
-    color: '#9A6314',
+    ratioTextSw: '57.8% ya bajeti',
+    color: '#8A560F',
   },
 };
 
-/** Bind trailing punctuation to the final word with Word Joiner so `.”` never orphans */
-function renderNoOrphanQuote(
+function renderClaimWithRedline(
   claim: string,
   redlineSpan: string | undefined,
   showRedline: boolean,
-  staticMode: boolean,
+  isLite: boolean,
 ) {
   const WJ = '\u2060';
-  const wrapClosingToken = (text: string) => {
+  const wrapEnd = (text: string) => {
     const match = text.match(/^(.*?)(\S+)$/);
     if (!match) return <span className="whitespace-nowrap">{text}{WJ}”</span>;
     return (
       <>
         {match[1]}
-        <span className="whitespace-nowrap">
-          {match[2]}
-          {WJ}”
-        </span>
+        <span className="whitespace-nowrap">{match[2]}{WJ}”</span>
       </>
     );
   };
 
   if (!redlineSpan || !showRedline) {
-    return (
-      <>
-        “{wrapClosingToken(claim)}
-      </>
-    );
+    return <>“{wrapEnd(claim)}</>;
   }
-
   const idx = claim.indexOf(redlineSpan);
-  if (idx === -1) {
-    return <>“{wrapClosingToken(claim)}</>;
-  }
+  if (idx === -1) return <>“{wrapEnd(claim)}</>;
 
   const before = claim.slice(0, idx);
-  const redMatch = claim.slice(idx, idx + redlineSpan.length);
+  const hit = claim.slice(idx, idx + redlineSpan.length);
   const after = claim.slice(idx + redlineSpan.length);
-
-  // If redline runs right to the end (or only trailing punctuation like "."), glue closing quote tightly
-  const redEndsClaim = after.length <= 2;
-
   return (
     <>
       “{before}
       <span className="relative inline">
-        {redMatch}
+        {hit}
         <svg
           aria-hidden="true"
           viewBox="0 0 100 12"
           preserveAspectRatio="none"
-          className="pointer-events-none absolute top-[46%] left-[-1%] h-[0.4em] w-[102%] overflow-visible"
+          className="pointer-events-none absolute top-[48%] left-[-1%] h-[0.38em] w-[102%] overflow-visible"
         >
           <path
-            d="M0 7.5 C 24 4.2, 52 8.2, 76 5.2 S 94 4.6, 100 5.8"
+            d="M0 7 C 28 4.2, 58 8.4, 100 5.5"
             fill="none"
             stroke="#8C2D19"
             strokeWidth="2.8"
             strokeLinecap="round"
             pathLength={100}
-            className={staticMode ? '' : 'redline-stroke-path'}
+            className={isLite ? '' : 'redline-stroke-path'}
           />
         </svg>
       </span>
-      {redEndsClaim ? (
-        <span className="whitespace-nowrap">
-          {after}
-          {WJ}”
-        </span>
+      {after.length <= 2 ? (
+        <span className="whitespace-nowrap">{after}{WJ}”</span>
       ) : (
-        wrapClosingToken(after)
+        wrapEnd(after)
       )}
-    </>
-  );
-}
-
-/** Split locked headline to contrast upright roman with expressive italic "receipt." */
-function renderSculpturalHeadline(headline: string) {
-  const token = 'receipt.';
-  const idx = headline.toLowerCase().lastIndexOf(token);
-  if (idx === -1) return headline;
-  return (
-    <>
-      {headline.slice(0, idx)}
-      <span className="font-display-italic font-normal text-[#8C2D19]">
-        {headline.slice(idx)}
-      </span>
     </>
   );
 }
@@ -154,786 +137,692 @@ export function HeroProofStage({
   copy,
   lang,
   activeSpecimenId,
-  animKey,
+  onSelectSpecimen,
+  onSubmitQuery,
+  checksRemaining,
+  routeNotice,
   soundEnabled,
-  staticMode,
-  onReplayStamp,
-  exportSignal,
-  onExportBusyChange,
+  isLite,
+  onOpenLightbox,
+  onOpenScanLoupe,
+  inlineInputRef,
 }: HeroProofStageProps) {
-  const specimen: RealHeroSpecimen =
-    REAL_HERO_SPECIMENS.find((s) => s.id === activeSpecimenId) ??
-    REAL_HERO_SPECIMENS[0];
+  const [queryText, setQueryText] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
 
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start start', 'end start'],
-  });
-  const plateParallaxY = useTransform(scrollYProgress, [0, 1], [0, -28]);
-  const plateScale = useTransform(scrollYProgress, [0, 1], [1, 0.985]);
+  // Choreography beat: 0 -> 160ms highlight -> 360ms redline -> 620ms stamp
+  const [beat, setBeat] = useState<number>(isLite ? 3 : 0);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showLiteScan, setShowLiteScan] = useState<Record<string, boolean>>({});
 
-  const [beat, setBeat] = useState<number>(staticMode ? 6 : 0);
-  const [readerOpen, setReaderOpen] = useState(false);
-  const [tearing, setTearing] = useState(false);
-  const [exportBusy, setExportBusy] = useState(false);
-  const [exportData, setExportData] = useState<{
-    specimenId: string;
-    dataUrl: string;
-    blob: Blob;
-    canShare: boolean;
-  } | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [copiedCitation, setCopiedCitation] = useState(false);
+  // 1.75x circular optical loupe state (desktop pointer hover only)
+  const [loupe, setLoupe] = useState<{
+    active: boolean;
+    xPct: number;
+    yPct: number;
+    px: number;
+    py: number;
+    w: number;
+    h: number;
+  }>({ active: false, xPct: 50, yPct: 50, px: 0, py: 0, w: 1, h: 1 });
 
-  // Tactile press-and-hold Re-Stamp seal state
-  const [holdProgress, setHoldProgress] = useState(0);
-  const [holding, setHolding] = useState(false);
-  const [rippleKey, setRippleKey] = useState(0);
-  const holdRafRef = useRef<number | null>(null);
-  const holdStartRef = useRef<number>(0);
-  const holdCompletedRef = useRef(false);
+  const deskRef = useRef<HTMLFormElement | null>(null);
+  const swipeStartRef = useRef<number | null>(null);
+  const hasPlayedInitialSound = useRef(false);
 
-  const stampSoundPlayedForKey = useRef<number | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
-  const exportDrawerRef = useRef<HTMLDivElement | null>(null);
-  const lastExportSignalRef = useRef(exportSignal);
+  const activeIdx = Math.max(
+    0,
+    REAL_HERO_SPECIMENS.findIndex((s) => s.id === activeSpecimenId),
+  );
+  const activeSpecimen = REAL_HERO_SPECIMENS[activeIdx];
+  const nextOne = REAL_HERO_SPECIMENS[(activeIdx + 1) % REAL_HERO_SPECIMENS.length];
+  const nextTwo = REAL_HERO_SPECIMENS[(activeIdx + 2) % REAL_HERO_SPECIMENS.length];
 
-  // <1s forensic choreography (t=0 -> 180 -> 380 -> 480 -> 560 -> 680 -> 900 settled)
+  const placeholders = COMPOSER_PLACEHOLDERS[lang];
+  const detectedMode = detectComposerMode(queryText);
+
+  // Cycle placeholders every 4.5s, pausing on focus or when typing
   useEffect(() => {
-    if (staticMode) {
-      setBeat(6);
+    if (composerFocused || queryText.trim().length > 0 || isLite) return;
+    const id = window.setInterval(() => {
+      setPlaceholderIdx((i) => (i + 1) % placeholders.length);
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, [composerFocused, queryText, isLite, placeholders.length]);
+
+  // Snappy ~800ms forensic choreography per active card
+  useEffect(() => {
+    if (isLite) {
+      setBeat(3);
       return;
     }
     setBeat(0);
-    const timers = [
-      window.setTimeout(() => setBeat(1), 180),
-      window.setTimeout(() => setBeat(2), 380),
-      window.setTimeout(() => setBeat(3), 480),
-      window.setTimeout(() => setBeat(4), 560),
-      window.setTimeout(() => {
-        setBeat(5);
-        if (soundEnabled && animKey > 0 && stampSoundPlayedForKey.current !== animKey) {
-          stampSoundPlayedForKey.current = animKey;
-          playStampThud();
-        }
-      }, 680),
-      window.setTimeout(() => setBeat(6), 900),
-    ];
+    const t1 = window.setTimeout(() => setBeat(1), 160);
+    const t2 = window.setTimeout(() => setBeat(2), 360);
+    const t3 = window.setTimeout(() => {
+      setBeat(3);
+      if (soundEnabled && hasPlayedInitialSound.current) {
+        playStampThud();
+      }
+      hasPlayedInitialSound.current = true;
+    }, 620);
     return () => {
-      for (const id of timers) window.clearTimeout(id);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
     };
-  }, [activeSpecimenId, animKey, staticMode, soundEnabled]);
+  }, [activeSpecimenId, isLite, soundEnabled]);
 
-  useEffect(() => {
-    if (!readerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setReaderOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [readerOpen]);
-
-  useEffect(() => {
-    setExportData((prev) => (prev && prev.specimenId === activeSpecimenId ? prev : null));
-    setExportError(null);
-    setCopiedCitation(false);
-  }, [activeSpecimenId]);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      if (holdRafRef.current) cancelAnimationFrame(holdRafRef.current);
-    };
-  }, []);
-
-  const handleTearOff = useCallback(async () => {
-    if (exportBusy) return;
-    setExportError(null);
-    setExportBusy(true);
-    onExportBusyChange(true);
-    if (!staticMode) {
-      setTearing(true);
-      window.setTimeout(() => setTearing(false), 220);
-    }
-    try {
-      const verdictLabel = copy.verdictLabels[specimen.verdict];
-      const { blob, dataUrl } = await renderReceiptBroadsidePng(specimen, verdictLabel);
-      setExportData({
-        specimenId: specimen.id,
-        blob,
-        dataUrl,
-        canShare: canSharePngFile(blob),
-      });
-      window.setTimeout(() => {
-        exportDrawerRef.current?.scrollIntoView({
-          behavior: staticMode ? 'auto' : 'smooth',
-          block: 'nearest',
-        });
-      }, 60);
-    } catch {
-      setExportError(
-        lang === 'sw'
-          ? 'Imeshindwa kutengeneza picha ya PNG. Tafadhali jaribu tena.'
-          : 'Could not generate PNG image. Please try again.',
-      );
-    } finally {
-      setExportBusy(false);
-      onExportBusyChange(false);
-    }
-  }, [copy.verdictLabels, exportBusy, lang, onExportBusyChange, specimen, staticMode]);
-
-  // Allow floating bottom HUD capsule to trigger Tear Receipt directly
-  useEffect(() => {
-    if (exportSignal > lastExportSignalRef.current) {
-      lastExportSignalRef.current = exportSignal;
-      void handleTearOff();
-    }
-  }, [exportSignal, handleTearOff]);
-
-  const handleSharePng = async () => {
-    if (!exportData || typeof navigator === 'undefined' || !navigator.share) return;
-    try {
-      const file = new File([exportData.blob], `kenya-receipt-${specimen.id}.png`, {
-        type: 'image/png',
-      });
-      await navigator.share({
-        title: `Kenya Receipts — ${specimen.tabLabel}`,
-        text: `${copy.verdictLabels[specimen.verdict]}: ${specimen.claim}`,
-        files: [file],
-      });
-    } catch {
-      // User dismissed share sheet
-    }
+  const handleSelectCard = (id: string) => {
+    if (id === activeSpecimenId) return;
+    if (soundEnabled) playPaperRustle();
+    setLoupe((prev) => ({ ...prev, active: false }));
+    onSelectSpecimen(id);
   };
 
-  const handleCopyCitation = async () => {
+  const handleDeskMouseMove = (e: ReactMouseEvent<HTMLFormElement>) => {
+    if (!deskRef.current || isLite) return;
+    const r = deskRef.current.getBoundingClientRect();
+    deskRef.current.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    deskRef.current.style.setProperty('--my', `${e.clientY - r.top}px`);
+    deskRef.current.style.setProperty('--lamp-opacity', '1');
+  };
+
+  const handleDeskMouseLeave = () => {
+    deskRef.current?.style.setProperty('--lamp-opacity', '0');
+  };
+
+  const handleComposerSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = queryText.trim();
+    if (!trimmed) {
+      inlineInputRef.current?.focus();
+      return;
+    }
+    onSubmitQuery(trimmed);
+  };
+
+  const handleCopyCitation = async (specimen: RealHeroSpecimen) => {
     const text = buildCitationText({
       verdict: specimen.verdict,
-      claim: specimen.claim,
+      claim: lang === 'sw' ? specimen.claimSw : specimen.claim,
       quote: specimen.verbatimQuote,
       sourceTitle: specimen.sourceTitle,
       pageAnchor: specimen.pageAnchor,
+      shareUrl: getReceiptDeepLink(specimen.id),
     });
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedCitation(true);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopiedCitation(false), 2400);
+      setCopiedId(specimen.id);
+      window.setTimeout(() => setCopiedId(null), 2200);
     } catch {
-      setCopiedCitation(false);
+      setCopiedId(null);
     }
   };
 
-  // Press-and-hold Re-Stamp seal handlers (instant under staticMode)
-  const triggerReStamp = useCallback(() => {
-    setRippleKey((k) => k + 1);
-    onReplayStamp();
-    if (soundEnabled) playStampThud();
-  }, [onReplayStamp, soundEnabled]);
-
-  const startHold = () => {
-    if (staticMode) {
-      triggerReStamp();
-      return;
-    }
-    holdCompletedRef.current = false;
-    setHolding(true);
-    setHoldProgress(0);
-    holdStartRef.current = performance.now();
-
-    const step = (now: number) => {
-      const elapsed = now - holdStartRef.current;
-      const pct = Math.min(1, elapsed / 350);
-      setHoldProgress(pct);
-      if (pct >= 1) {
-        holdCompletedRef.current = true;
-        setHolding(false);
-        setHoldProgress(0);
-        triggerReStamp();
-        return;
-      }
-      holdRafRef.current = requestAnimationFrame(step);
-    };
-    holdRafRef.current = requestAnimationFrame(step);
+  const handleScanMouseMove = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    if (isLite) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    setLoupe({
+      active: true,
+      px,
+      py,
+      w: rect.width,
+      h: rect.height,
+      xPct: (px / Math.max(1, rect.width)) * 100,
+      yPct: (py / Math.max(1, rect.height)) * 100,
+    });
   };
 
-  const cancelHold = () => {
-    if (holdRafRef.current) {
-      cancelAnimationFrame(holdRafRef.current);
-      holdRafRef.current = null;
-    }
-    const wasHolding = holding && !holdCompletedRef.current;
-    setHolding(false);
-    setHoldProgress(0);
-    // Short tap still triggers instant replay for effortless accessibility
-    if (wasHolding) {
-      triggerReStamp();
+  const handleStackKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      handleSelectCard(nextOne.id);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      handleSelectCard(nextTwo.id);
     }
   };
 
-  const verdictColor = VERDICT_HEX[specimen.verdict];
-  const showRedline = specimen.verdict !== 'Supported' && beat >= 1;
-  const showScan = beat >= 2;
-  const showHighlight = beat >= 3;
-  const showThread = beat >= 4;
-  const showStamp = beat >= 5;
-  const isRecoiling = !staticMode && beat === 5;
-  const realityData = REALITY_BAR_DATA[specimen.id];
+  const handleSwipeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      swipeStartRef.current = e.clientX;
+    }
+  };
 
-  const circumference = 2 * Math.PI * 16;
+  const handleSwipeEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (swipeStartRef.current === null) return;
+    const dx = e.clientX - swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (Math.abs(dx) > 48) {
+      handleSelectCard(dx < 0 ? nextOne.id : nextTwo.id);
+    }
+  };
+
+  const verdictHex = VERDICT_HEX[activeSpecimen.verdict];
+  const reality = REALITY_BAR_DATA[activeSpecimen.id];
+  const showHighlight = beat >= 1;
+  const showRedline = activeSpecimen.verdict !== 'Supported' && beat >= 2;
+  const showStamp = beat >= 3;
+  const renderScanImage = !isLite || showLiteScan[activeSpecimen.id];
+  const loupeSize = 148;
+  const zoom = 1.75;
 
   return (
     <section
-      ref={sectionRef}
-      id="proof-stage"
+      id="the-record"
       aria-labelledby="hero-heading"
-      className="surface-architectural-light relative min-h-dvh w-full overflow-x-clip pb-16 pt-24 sm:pb-24 sm:pt-28 lg:pt-32"
+      className="relative w-full scroll-mt-[72px] bg-[#FBF9F5] pt-7 pb-14 sm:pt-10 sm:pb-16"
     >
-      {/* Optional sunlit cotton-rag macro texture (skipped completely under Save-Data / staticMode) */}
-      {!staticMode && (
-        <>
-          <img
-            src="/media/textures/sunlit-paper.webp"
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.34] mix-blend-multiply select-none"
-          />
-          <div
-            aria-hidden="true"
-            className="paper-grain-overlay pointer-events-none absolute inset-0"
-          />
-        </>
+      {/* Subtle sunlit cotton-rag texture on non-Lite tiers (0 KB on Save-Data) */}
+      {!isLite && (
+        <img
+          src="/media/textures/sunlit-paper.webp"
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.22] mix-blend-multiply select-none"
+        />
       )}
 
-      <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10">
-        {/* Monumental Hero Display Lead — zero search-form clutter */}
-        <div className="max-w-5xl">
-          <p className="font-mono-tech text-[11px] font-medium tracking-[0.06em] text-[#6B707B]">
-            01 · {copy.proofSectionLabel}
-          </p>
-          <h1
-            id="hero-heading"
-            className="font-display hero-headline-v2 mt-3 font-bold text-[#0E1013]"
+      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
+        {/* 5 / 7 Asymmetric Broadside Grid inside first 100dvh — zero scroll pinning */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+          {/* Left 5 Columns: Problem -> Solution + Forensic Light-Table Claim Desk */}
+          <div className="lg:col-span-5">
+            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
+              {copy.heroEyebrow}
+            </p>
+            <h1
+              id="hero-heading"
+              className="font-display hero-headline-v3 mt-2.5 font-bold text-[#0E1013]"
+            >
+              {copy.heroH1}
+            </h1>
+            <p className="font-body mt-3.5 max-w-[54ch] text-[1.05rem] leading-[1.52] text-[#3E434C] sm:text-[1.1rem]">
+              {copy.heroSubhead}
+            </p>
+
+            {/* Forensic Light-Table Claim Desk */}
+            <form
+              ref={deskRef}
+              onSubmit={handleComposerSubmit}
+              onMouseMove={handleDeskMouseMove}
+              onMouseLeave={handleDeskMouseLeave}
+              className="paper-chamber paper-lamp-surface ink-underline-sweep relative mt-5 overflow-hidden rounded-[2px] p-4"
+            >
+              <div className="relative z-10 flex items-center justify-between gap-2 pb-2">
+                <div className="font-mono-tech flex items-center gap-2 text-[11px] font-semibold text-[#5C626E]">
+                  <span
+                    className={`inline-block text-[13px] font-bold text-[#8C2D19] transition-transform duration-300 ${
+                      composerFocused ? 'rotate-90' : ''
+                    }`}
+                    aria-hidden="true"
+                  >
+                    §
+                  </span>
+                  <span className="uppercase tracking-[0.06em]">
+                    {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
+                  </span>
+                </div>
+                <span className="font-mono-tech border border-[#DCD5C9] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0E1013]">
+                  {detectedMode}
+                </span>
+              </div>
+
+              <label htmlFor="hero-claim-input" className="sr-only">
+                {copy.heroSubhead}
+              </label>
+              <textarea
+                ref={inlineInputRef}
+                id="hero-claim-input"
+                rows={3}
+                value={queryText}
+                onChange={(e) => setQueryText(e.target.value)}
+                onFocus={() => setComposerFocused(true)}
+                onBlur={() => setComposerFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleComposerSubmit(e);
+                  }
+                }}
+                placeholder={placeholders[placeholderIdx]}
+                className="font-body relative z-10 w-full resize-none border-t border-b border-[#DCD5C9] bg-transparent py-2.5 text-[1rem] leading-[1.45] text-[#0E1013] placeholder:text-[#5C626E]/80 focus:outline-none"
+              />
+
+              <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[#5C626E]">
+                  {copy.composerFooterLeft} · {copy.composerChecksLeft(checksRemaining)} ·{' '}
+                  {copy.composerNoLogin}
+                </p>
+                <button
+                  type="submit"
+                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-[2px] bg-[#8C2D19] px-4 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
+                >
+                  {copy.composerCta}
+                </button>
+              </div>
+            </form>
+
+            {/* Inline routing confirmation banner */}
+            {routeNotice && (
+              <p
+                role="status"
+                className="font-mono-tech mt-2.5 border border-[#8C2D19]/35 bg-[#F8EFEC] px-3 py-2 text-[11px] font-medium text-[#8C2D19]"
+              >
+                {routeNotice}
+              </p>
+            )}
+            {checksRemaining === 0 && (
+              <p className="font-mono-tech mt-2 text-[11px] text-[#5C626E]">
+                {copy.composerLimitNote}
+              </p>
+            )}
+
+            {/* Starter Links (1 quiet underlined line — zero pills) */}
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px]">
+              {HERO_STARTERS[lang].map((starter, idx) => (
+                <button
+                  key={starter.label}
+                  type="button"
+                  onClick={() => {
+                    setQueryText(starter.query);
+                    onSubmitQuery(starter.query);
+                  }}
+                  className={`font-mono-tech cursor-pointer text-left text-[#3E434C] underline decoration-[#DCD5C9] underline-offset-4 transition-colors hover:text-[#8C2D19] hover:decoration-[#8C2D19] ${
+                    idx === 2 ? 'hidden sm:inline-block' : 'inline-block'
+                  }`}
+                >
+                  {starter.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="font-mono-tech mt-4 border-t border-[#DCD5C9] pt-3 text-[11px] leading-[1.5] text-[#5C626E]">
+              {copy.noSocialOneLiner}
+            </p>
+          </div>
+
+          {/* Right 7 Columns: 3-Card Scan-Backed Physical Stacked Receipts */}
+          <div
+            className="lg:col-span-7"
+            onKeyDown={handleStackKeyDown}
+            onPointerDown={handleSwipeStart}
+            onPointerUp={handleSwipeEnd}
           >
-            {renderSculpturalHeadline(copy.heroHeadline)}
-          </h1>
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
-            <p className="font-body max-w-2xl text-[1.12rem] leading-[1.52] text-[#3E424B] sm:text-[1.24rem]">
-              {copy.heroSubline}
-            </p>
-            <p className="font-mono-tech max-w-xs shrink-0 text-[11px] leading-[1.45] text-[#6B707B] sm:text-right">
-              {copy.heroTruthLine}
-            </p>
+            {/* 44px Top Folder Tabs + 01 / 03 Tabular Counter */}
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Verified primary receipt stack"
+                className="flex items-end gap-1 overflow-x-auto no-scrollbar"
+              >
+                {REAL_HERO_SPECIMENS.map((item) => {
+                  const isActive = item.id === activeSpecimen.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectCard(item.id)}
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer border border-b-0 px-3 text-[11px] whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'relative z-20 -mb-px rounded-t-[2px] border-[#0E1013] bg-[#FFFFFF] font-semibold text-[#0E1013]'
+                          : 'rounded-t-[1px] border-[#DCD5C9] bg-[#F4F0E8] text-[#5C626E] hover:bg-[#FAF6EE] hover:text-[#0E1013]'
+                      }`}
+                    >
+                      <span className="mr-1.5 text-[#8C2D19]">{item.deckIndex}</span>
+                      <span>{lang === 'sw' ? item.tabLabelSw : item.tabLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-mono-tech pb-2 text-[11px] font-semibold text-[#5C626E]">
+                {activeSpecimen.deckIndex} / 03
+              </span>
+            </div>
+
+            {/* Physical Stacked Cardstock Wrapper (crisp hairline edge offsets, numbered peeking sheets) */}
+            <div className="relative pr-4 pb-3 sm:pr-7 sm:pb-5">
+              {/* Peeking sheet +2 */}
+              <button
+                type="button"
+                aria-label={`${lang === 'sw' ? 'Vuta mbele' : 'Bring forward'} ${
+                  lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel
+                }`}
+                onClick={() => handleSelectCard(nextTwo.id)}
+                className="paper-sheet group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end rounded-[1px] bg-[#EAE3D5] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
+              >
+                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
+                  {nextTwo.deckIndex}
+                </span>
+              </button>
+              {/* Peeking sheet +1 */}
+              <button
+                type="button"
+                aria-label={`${lang === 'sw' ? 'Vuta mbele' : 'Bring forward'} ${
+                  lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel
+                }`}
+                onClick={() => handleSelectCard(nextOne.id)}
+                className="paper-sheet group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end rounded-[1px] bg-[#F4EFE5] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
+              >
+                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
+                  {nextOne.deckIndex}
+                </span>
+              </button>
+
+              {/* Active Front Card */}
+              <m.article
+                key={activeSpecimen.id}
+                initial={isLite ? false : { opacity: 0.9, y: 10, rotate: -0.35 }}
+                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                transition={{
+                  duration: isLite ? 0 : 0.3,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="relative z-10 rounded-[1px] border border-[#0E1013] bg-[#FFFFFF] p-4 sm:p-6"
+                style={{
+                  boxShadow:
+                    '1px 1px 0 #0E1013, 4px 4px 0 #F4F0E8, 5px 5px 0 #DCD5C9',
+                }}
+              >
+                {/* Docket meta + verdict stamp */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD5C9] pb-3">
+                  <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C626E]">
+                    <span className="font-semibold text-[#0E1013]">
+                      {activeSpecimen.dateStr}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span style={{ color: verdictHex }} className="font-semibold">
+                      {activeSpecimen.pageAnchor}
+                    </span>
+                    <span aria-hidden="true" className="hidden sm:inline">·</span>
+                    <span className="hidden sm:inline">{activeSpecimen.printedPageLabel}</span>
+                  </div>
+
+                  <m.div
+                    initial={isLite ? false : { opacity: 0, scale: 1.14 }}
+                    animate={showStamp ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.14 }}
+                    transition={
+                      isLite
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 460, damping: 28, mass: 0.8 }
+                    }
+                  >
+                    <VerdictStamp
+                      verdict={activeSpecimen.verdict}
+                      label={copy.verdictLabels[activeSpecimen.verdict]}
+                      angleDeg={activeSpecimen.stampAngleDeg}
+                    />
+                  </m.div>
+                </div>
+
+                {/* Inner 2-pane split: Left claim & verbatim / Right real PDF scan + optical loupe */}
+                <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-12 md:items-start">
+                  <div className="md:col-span-5">
+                    <h2 className="font-display text-[1.26rem] leading-[1.22] font-semibold text-[#0E1013] sm:text-[1.4rem]">
+                      {renderClaimWithRedline(
+                        lang === 'sw' ? activeSpecimen.claimSw : activeSpecimen.claim,
+                        lang === 'en' ? activeSpecimen.redlineSpan : undefined,
+                        showRedline,
+                        isLite,
+                      )}
+                    </h2>
+
+                    <p className="mt-2.5 text-[0.93rem] leading-[1.52] text-[#3E434C]">
+                      {lang === 'sw'
+                        ? activeSpecimen.swSummary
+                        : activeSpecimen.verdictSummary}
+                    </p>
+
+                    {reality && (
+                      <div className="mt-3.5 border-t border-[#DCD5C9] pt-2.5">
+                        <div className="font-mono-tech flex items-center justify-between gap-2 text-[10.5px]">
+                          <span className="text-[#5C626E]">
+                            {lang === 'sw' ? 'Kipimo cha uwiano' : 'Scale check'}
+                          </span>
+                          <span className="font-semibold" style={{ color: reality.color }}>
+                            {lang === 'sw' ? reality.ratioTextSw : reality.ratioText}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-2 w-full bg-[#ECE6DA]">
+                          <div
+                            className="h-full origin-left transition-transform duration-300"
+                            style={{
+                              width: `${Math.max(2, reality.sharePct)}%`,
+                              backgroundColor: reality.color,
+                              transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
+                            }}
+                          />
+                        </div>
+                        <div className="font-mono-tech mt-1 flex justify-between gap-2 text-[10px] text-[#5C626E]">
+                          <span>{lang === 'sw' ? reality.actualLabelSw : reality.actualLabel}</span>
+                          <span>{lang === 'sw' ? reality.claimLabelSw : reality.claimLabel}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Verbatim English printed record (always preserved verbatim) */}
+                    <div className="mt-3.5 border border-[#DCD5C9] bg-[#FAF6EE] p-3">
+                      <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+                        {copy.verbatimRecordLabel}
+                      </p>
+                      <blockquote className="font-body mt-1 text-[0.92rem] leading-[1.48] text-[#0E1013]">
+                        “{activeSpecimen.verbatimQuote}”
+                      </blockquote>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-7">
+                    {renderScanImage ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onOpenScanLoupe(activeSpecimen)}
+                          onMouseMove={handleScanMouseMove}
+                          onMouseLeave={() =>
+                            setLoupe((prev) => ({ ...prev, active: false }))
+                          }
+                          aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
+                          className="group relative block w-full cursor-crosshair overflow-hidden border border-[#0E1013] bg-white text-left"
+                        >
+                          <img
+                            src={activeSpecimen.proofCropUrl}
+                            alt={activeSpecimen.proofCropAlt}
+                            width={activeSpecimen.proofCropWidth}
+                            height={activeSpecimen.proofCropHeight}
+                            referrerPolicy="no-referrer"
+                            decoding="async"
+                            loading="eager"
+                            className="block h-auto w-full"
+                          />
+                          {/* #F3E1B6 amber highlight sweep */}
+                          {activeSpecimen.highlightRects.map((rect, idx) => (
+                            <span
+                              key={`${activeSpecimen.id}-hl-${idx}`}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute origin-left transition-transform duration-300"
+                              style={{
+                                top: `${rect.top}%`,
+                                left: `${rect.left}%`,
+                                width: `${rect.width}%`,
+                                height: `${rect.height}%`,
+                                backgroundColor: 'rgba(243, 225, 182, 0.55)',
+                                mixBlendMode: 'multiply',
+                                boxShadow: 'inset 0 -1.5px 0 rgba(140, 45, 25, 0.48)',
+                                transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
+                              }}
+                            />
+                          ))}
+
+                          {/* 1.75x Circular Glass Optical Loupe with reticle & bezel (desktop hover only) */}
+                          {!isLite && loupe.active && (
+                            <span
+                              aria-hidden="true"
+                              className="optical-loupe-ring pointer-events-none absolute hidden overflow-hidden rounded-full bg-white md:block"
+                              style={{
+                                width: loupeSize,
+                                height: loupeSize,
+                                left: Math.max(
+                                  6,
+                                  Math.min(loupe.w - loupeSize - 6, loupe.px - loupeSize / 2),
+                                ),
+                                top: Math.max(
+                                  6,
+                                  Math.min(loupe.h - loupeSize - 6, loupe.py - loupeSize / 2),
+                                ),
+                                backgroundImage: `url(${activeSpecimen.proofCropUrl})`,
+                                backgroundRepeat: 'no-repeat',
+                                backgroundSize: `${loupe.w * zoom}px ${loupe.h * zoom}px`,
+                                backgroundPosition: `${-(loupe.px * zoom - loupeSize / 2)}px ${-(
+                                  loupe.py * zoom - loupeSize / 2
+                                )}px`,
+                              }}
+                            >
+                              {/* Optical glass hairline crosshair reticle */}
+                              <span
+                                className="absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
+                              />
+                              <span
+                                className="absolute top-1/2 left-1/2 h-6 w-px -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
+                              />
+                              {/* Specular top glass sheen */}
+                              <span
+                                className="absolute inset-0 rounded-full"
+                                style={{
+                                  background:
+                                    'linear-gradient(145deg, rgba(255,255,255,0.28) 0%, transparent 42%, rgba(14,16,19,0.06) 100%)',
+                                }}
+                              />
+                              <span className="font-mono-tech absolute bottom-2 left-1/2 -translate-x-1/2 bg-[#0E1013]/85 px-1.5 py-[1px] text-[8.5px] font-semibold tracking-[0.06em] text-[#FDFBF7]">
+                                1.75×
+                              </span>
+                            </span>
+                          )}
+                        </button>
+                        <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5C626E]">
+                          <span className="hidden md:inline">{copy.loupeHint}</span>
+                          <span>{activeSpecimen.sourceTitle}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="border border-[#DCD5C9] bg-[#FAF6EE] p-4">
+                        <p className="font-mono-tech text-[11px] font-semibold text-[#8C2D19]">
+                          {copy.htmlFallbackNotice}
+                        </p>
+                        <p className="font-mono-tech mt-1 text-[10.5px] text-[#5C626E]">
+                          {activeSpecimen.printedPageLabel}
+                        </p>
+                        <p className="font-body mt-2.5 text-[1rem] leading-[1.55] text-[#0E1013]">
+                          “{activeSpecimen.verbatimQuote}”
+                        </p>
+                        <details className="mt-3">
+                          <summary className="civic-summary font-mono-tech cursor-pointer text-[11px] font-semibold text-[#0E1013] underline underline-offset-4">
+                            {copy.showScanFallback}
+                          </summary>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowLiteScan((prev) => ({
+                                ...prev,
+                                [activeSpecimen.id]: true,
+                              }))
+                            }
+                            className="font-mono-tech mt-2 min-h-[40px] cursor-pointer border border-[#0E1013] bg-white px-3 text-[11px] font-semibold text-[#0E1013]"
+                          >
+                            {copy.openScanBtn}
+                          </button>
+                        </details>
+                      </div>
+                    )}
+
+                    {/* Monospace audit tape */}
+                    {activeSpecimen.tapeLines && (
+                      <pre className="font-mono-tech mt-3 overflow-x-auto border border-[#DCD5C9] bg-[#FAF6EE] px-3 py-2 text-[11px] leading-[1.6] text-[#3E434C]">
+                        {activeSpecimen.tapeLines.join('\n')}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+
+                {/* Card footer actions */}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#DCD5C9] pt-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLightbox(activeSpecimen)}
+                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#8C2D19] px-3.5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>{copy.previewShareBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCitation(activeSpecimen)}
+                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#F4F0E8]"
+                    >
+                      {copiedId === activeSpecimen.id ? (
+                        <Check className="h-3.5 w-3.5 text-[#1F6B45]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {copiedId === activeSpecimen.id
+                          ? copy.copiedLabel
+                          : copy.copyCitationBtn}
+                      </span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenScanLoupe(activeSpecimen)}
+                    className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[#3E434C] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[#0E1013]"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>{copy.openScanBtn}</span>
+                  </button>
+                </div>
+              </m.article>
+            </div>
           </div>
         </div>
 
-        {/* Elevated Physical Light-Table Proof Stage */}
-        <motion.div
-          style={staticMode ? undefined : { y: plateParallaxY, scale: plateScale }}
-          className="mt-10 sm:mt-12"
-        >
-          <motion.div
-            key={`${specimen.id}-${animKey}`}
-            animate={
-              isRecoiling
-                ? { y: [0, 3, 0] }
-                : tearing
-                  ? { y: [0, -3, 2, 0], rotate: [0, -0.25, 0.2, 0] }
-                  : { y: 0, rotate: 0 }
-            }
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="archival-plate relative rounded-[6px] p-5 sm:p-8 lg:p-10"
-          >
-            {/* Subtle desktop SVG Red Thread connecting redline phrase to highlighted PDF line */}
-            {showThread && (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute top-[20%] left-[41%] z-20 hidden h-[28%] w-[8%] overflow-visible lg:block"
+        {/* Below-the-Fold 3-Column "The Rumor Tax vs. The Record" contrast strip */}
+        <div className="mt-14 border-t border-[#DCD5C9] pt-8">
+          <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5C626E]">
+            {copy.bridgeHeading}
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-0 border border-[#DCD5C9] md:grid-cols-3">
+            {copy.bridgeCols.map((col, idx) => (
+              <div
+                key={col.tag}
+                className={`p-5 ${
+                  idx < 2 ? 'border-b border-[#DCD5C9] md:border-r md:border-b-0' : ''
+                } ${idx === 2 ? 'bg-[#FAF6EE]' : 'bg-[#FFFFFF]'}`}
               >
-                <path
-                  d="M 0 20 C 38 20, 48 64, 100 72"
-                  fill="none"
-                  stroke="#8C2D19"
-                  strokeWidth="1.5"
-                  strokeDasharray="3.5 2.5"
-                  vectorEffect="non-scaling-stroke"
-                  pathLength={100}
-                  className={staticMode ? '' : 'red-thread-path'}
-                />
-                <circle cx="0" cy="20" r="2.6" fill="#8C2D19" />
-                <circle cx="100" cy="72" r="2.6" fill="#8C2D19" />
-              </svg>
-            )}
-
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
-              {/* Left Column (~42%): Claim, redline, stamp, reality bar, Hold-to-Verify seal */}
-              <div className="flex flex-col justify-between lg:col-span-5">
-                <div>
-                  {/* Unboxed quiet docket metadata */}
-                  <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tracking-[0.04em] text-[#6B707B]">
-                    <span>{specimen.dateStr}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[#0E1013]">{specimen.pageAnchor}</span>
-                  </div>
-
-                  {/* Editorial Claim Quote with zero orphan closing punctuation */}
-                  <h2 className="font-display mt-3.5 text-[1.52rem] leading-[1.18] font-semibold tracking-[-0.015em] text-[#0E1013] sm:text-[1.82rem]">
-                    {renderNoOrphanQuote(
-                      specimen.claim,
-                      specimen.redlineSpan,
-                      showRedline,
-                      staticMode,
-                    )}
-                  </h2>
-
-                  <p className="font-mono-tech mt-3 text-[11px] leading-[1.45] text-[#6B707B]">
-                    {specimen.speakerMeta}
-                  </p>
-
-                  {/* Stamp + Hold-to-Re-Stamp tactile seal row */}
-                  <div className="mt-5 flex flex-wrap items-center gap-4">
-                    <motion.div
-                      initial={
-                        staticMode
-                          ? { opacity: 1, scale: 1 }
-                          : { opacity: 0, scale: 1.18 }
-                      }
-                      animate={
-                        showStamp
-                          ? { opacity: 1, scale: 1 }
-                          : { opacity: 0, scale: 1.18 }
-                      }
-                      transition={
-                        staticMode
-                          ? { duration: 0 }
-                          : { type: 'spring', stiffness: 320, damping: 22 }
-                      }
-                      className="min-h-[42px]"
-                    >
-                      <VerdictStamp
-                        verdict={specimen.verdict}
-                        label={copy.verdictLabels[specimen.verdict]}
-                        angleDeg={specimen.stampAngleDeg}
-                      />
-                    </motion.div>
-
-                    {/* Tactile Press-and-Hold Re-Stamp Seal */}
-                    <button
-                      type="button"
-                      onPointerDown={startHold}
-                      onPointerUp={cancelHold}
-                      onPointerLeave={() => {
-                        if (holding) {
-                          if (holdRafRef.current) cancelAnimationFrame(holdRafRef.current);
-                          setHolding(false);
-                          setHoldProgress(0);
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-                          e.preventDefault();
-                          startHold();
-                        }
-                      }}
-                      onKeyUp={(e) => {
-                        if (e.key === ' ' || e.key === 'Enter') {
-                          e.preventDefault();
-                          cancelHold();
-                        }
-                      }}
-                      aria-label={copy.reStampLabel}
-                      className="font-mono-tech group relative inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 rounded-full border border-[#DDD6C8] bg-[#FBF9F5] pr-3.5 pl-1.5 text-[11px] font-medium text-[#3E424B] whitespace-nowrap transition-colors hover:border-[#8C2D19]/60 hover:text-[#0E1013] select-none"
-                    >
-                      <span className="relative flex h-8 w-8 items-center justify-center">
-                        <svg
-                          viewBox="0 0 40 40"
-                          className="h-8 w-8 -rotate-90"
-                          aria-hidden="true"
-                        >
-                          <circle
-                            cx="20"
-                            cy="20"
-                            r="16"
-                            fill="none"
-                            stroke="rgba(14,16,19,0.12)"
-                            strokeWidth="2.5"
-                          />
-                          <circle
-                            cx="20"
-                            cy="20"
-                            r="16"
-                            fill="none"
-                            stroke="#8C2D19"
-                            strokeWidth="2.5"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={circumference * (1 - holdProgress)}
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                        <RotateCcw className="absolute h-3.5 w-3.5 text-[#8C2D19]" />
-                        {!staticMode && rippleKey > 0 && (
-                          <span
-                            key={rippleKey}
-                            aria-hidden="true"
-                            className="ink-ripple-ring pointer-events-none absolute inset-0 rounded-full border border-[#8C2D19]"
-                          />
-                        )}
-                      </span>
-                      <span>{holding ? copy.reStampHolding : copy.reStampLabel}</span>
-                    </button>
-                  </div>
-
-                  {/* Concise verdict summary */}
-                  <p className="mt-5 text-[1rem] leading-[1.6] text-[#3E424B]">
-                    {specimen.verdictSummary}
-                  </p>
-
-                  {/* Exact-Scale Proportional Claim vs Reality Bar */}
-                  {realityData && (
-                    <div className="mt-5 border-t border-[#E7E1D6] pt-4">
-                      <div className="font-mono-tech flex flex-wrap items-baseline justify-between gap-2 text-[11px]">
-                        <span className="text-[#6B707B]">{copy.realityBarLabel}</span>
-                        <span
-                          className="font-semibold"
-                          style={{ color: realityData.color }}
-                        >
-                          {realityData.ratioText}
-                        </span>
-                      </div>
-                      <div
-                        role="img"
-                        aria-label={`${realityData.actualLabel} vs ${realityData.claimLabel} (${realityData.ratioText})`}
-                        className="relative mt-2 h-3.5 w-full overflow-hidden rounded-full bg-[#ECE6DA]"
-                      >
-                        <motion.div
-                          initial={staticMode ? { scaleX: 1 } : { scaleX: 0 }}
-                          animate={showHighlight ? { scaleX: 1 } : { scaleX: 0 }}
-                          transition={
-                            staticMode
-                              ? { duration: 0 }
-                              : { type: 'spring', stiffness: 180, damping: 24 }
-                          }
-                          className="h-full origin-left rounded-full"
-                          style={{
-                            width: `${Math.max(1.8, realityData.sharePct)}%`,
-                            backgroundColor: realityData.color,
-                          }}
-                        />
-                      </div>
-                      <div className="font-mono-tech mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#3E424B]">
-                        <span>{realityData.actualLabel}</span>
-                        <span className="text-[#6B707B]">{realityData.claimLabel}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {specimen.secondaryCitationNote && (
-                    <p className="font-mono-tech mt-4 border-t border-b border-[#E7E1D6] py-2.5 text-[11px] leading-[1.5] text-[#3E424B]">
-                      {specimen.secondaryCitationNote}
-                    </p>
-                  )}
-                </div>
-
-                {/* Verbatim Primary Record Quote (upright Newsreader, zero border-l-4) */}
-                <div className="mt-6 border-t border-b border-[#DDD6C8] bg-[#F4EFE6]/65 px-4 py-3.5">
-                  <p className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[#6B707B]">
-                    {copy.verbatimRecordLabel}
-                  </p>
-                  <blockquote className="font-body mt-1.5 text-[1rem] leading-[1.54] text-[#0E1013]">
-                    “{specimen.verbatimQuote}”
-                  </blockquote>
-                  <p className="font-mono-tech mt-2 text-[10.5px] leading-[1.4] text-[#6B707B]">
-                    {specimen.sourceTitle} · {specimen.printedPageLabel}
-                  </p>
-                </div>
-              </div>
-
-              {/* Right Column (~58%): Real cropped official PDF page scan on the light table */}
-              <div className="flex flex-col justify-between lg:col-span-7">
-                <motion.div
-                  initial={staticMode ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-                  animate={
-                    showScan ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }
-                  }
-                  transition={
-                    staticMode
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 280, damping: 28 }
-                  }
+                <p
+                  className={`font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.07em] ${
+                    idx === 2 ? 'text-[#8C2D19]' : 'text-[#5C626E]'
+                  }`}
                 >
-                  {/* Margin #page=N index tab */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                    <span className="font-mono-tech text-[11px] font-medium text-[#3E424B]">
-                      {specimen.printedPageLabel}
-                    </span>
-                    <span
-                      className="font-mono-tech rounded-t-[4px] px-2.5 py-1 text-[11px] font-semibold text-[#FDFBF7]"
-                      style={{ backgroundColor: verdictColor }}
-                    >
-                      {specimen.pageAnchor}
-                    </span>
-                  </div>
-
-                  {/* Elevated real .webp scan plate (intrinsic aspect, NEVER object-cover) */}
-                  <button
-                    type="button"
-                    onClick={() => setReaderOpen(true)}
-                    aria-label={`${copy.tapToInspectScan}: ${specimen.printedPageLabel}`}
-                    className="group relative block w-full cursor-pointer overflow-hidden rounded-[4px] border border-[#1E2128]/18 bg-white text-left shadow-[0_16px_40px_-18px_rgba(14,16,19,0.22)] transition-shadow hover:shadow-[0_22px_50px_-18px_rgba(14,16,19,0.3)] focus-visible:outline-2"
-                  >
-                    <div className="relative w-full">
-                      <img
-                        src={specimen.proofCropUrl}
-                        alt={specimen.proofCropAlt}
-                        width={specimen.proofCropWidth}
-                        height={specimen.proofCropHeight}
-                        referrerPolicy="no-referrer"
-                        decoding="async"
-                        loading="eager"
-                        className="block h-auto w-full"
-                      />
-                      {/* Warm translucent highlighter sweeping across exact line rects */}
-                      {specimen.highlightRects.map((rect, idx) => (
-                        <motion.span
-                          key={`${specimen.id}-hl-${idx}`}
-                          aria-hidden="true"
-                          initial={staticMode ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0.25 }}
-                          animate={
-                            showHighlight
-                              ? { scaleX: 1, opacity: 1 }
-                              : { scaleX: 0, opacity: 0 }
-                          }
-                          transition={
-                            staticMode
-                              ? { duration: 0 }
-                              : {
-                                  duration: 0.28,
-                                  delay: idx * 0.06,
-                                  ease: [0.22, 1, 0.36, 1],
-                                }
-                          }
-                          className="pointer-events-none absolute origin-left bg-[#D9A441]/30"
-                          style={{
-                            top: `${rect.top}%`,
-                            left: `${rect.left}%`,
-                            width: `${rect.width}%`,
-                            height: `${rect.height}%`,
-                            mixBlendMode: 'multiply',
-                            boxShadow: 'inset 0 -1.5px 0 rgba(154, 99, 20, 0.55)',
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </button>
-
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-tech text-[10.5px] text-[#6B707B]">
-                      {specimen.sourceTitle}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setReaderOpen(true)}
-                      className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#0E1013] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[#8C2D19]"
-                    >
-                      <Maximize2 className="h-3.5 w-3.5" />
-                      <span>{copy.tapToInspectScan}</span>
-                    </button>
-                  </div>
-                </motion.div>
-
-                {/* Optional monospace audit calculation tape */}
-                {specimen.tapeLines && specimen.tapeLines.length > 0 && (
-                  <div className="mt-5 rounded-[4px] border border-[#E7E1D6] bg-[#FBF9F5] px-4 py-3">
-                    <pre className="font-mono-tech overflow-x-auto text-[11.5px] leading-[1.68] text-[#3E424B]">
-                      {specimen.tapeLines.join('\n')}
-                    </pre>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Perforated Tear-Off Footer */}
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[#6B707B]/60 pt-5">
-              <p className="font-mono-tech text-[11px] text-[#6B707B]">
-                kenyareceipts.com · {specimen.printedPageLabel}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyCitation}
-                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#1E2128]/25 bg-[#FBF9F5] px-4 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:border-[#1E2128] hover:bg-[#F4EFE6]"
-                >
-                  {copiedCitation ? (
-                    <Check className="h-3.5 w-3.5 text-[#1F6B45]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>{copiedCitation ? copy.copiedLabel : copy.copyCitation}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTearOff}
-                  disabled={exportBusy}
-                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10] disabled:opacity-60"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{exportBusy ? copy.tearOffBusy : copy.tearOffButton}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Export Error */}
-            {exportError && (
-              <p className="font-mono-tech mt-3 text-[11.5px] text-[#8C2D19]" role="alert">
-                {exportError}
-              </p>
-            )}
-
-            {/* Inline Export Preview Drawer */}
-            <AnimatePresence>
-              {exportData && exportData.specimenId === specimen.id && (
-                <motion.div
-                  ref={exportDrawerRef}
-                  id="receipt-export-drawer"
-                  initial={staticMode ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={staticMode ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-                  className="mt-5 flex flex-col gap-4 rounded-[6px] border border-[#1E2128]/15 bg-[#F4EFE6]/90 p-4 sm:flex-row sm:items-center"
-                >
-                  <img
-                    src={exportData.dataUrl}
-                    alt={`Exported broadside preview for ${specimen.tabLabel}`}
-                    className="h-auto w-28 shrink-0 rounded-[2px] border border-[#DDD6C8] bg-[#FBF9F5] shadow-md"
-                  />
-                  <div className="flex-1">
-                    <p className="font-mono-tech text-[12px] font-semibold text-[#0E1013]">
-                      {copy.exportReadyTitle}
-                    </p>
-                    <p className="mt-1 text-[0.95rem] text-[#3E424B]">
-                      {copy.verdictLabels[specimen.verdict]} · {specimen.pageAnchor} ·{' '}
-                      {(exportData.blob.size / 1024).toFixed(0)} KB PNG
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <a
-                        href={exportData.dataUrl}
-                        download={`kenya-receipt-${specimen.id}.png`}
-                        className="font-mono-tech inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#0E1013] px-5 text-[11.5px] font-semibold text-[#FBF9F5] whitespace-nowrap transition-colors hover:bg-[#8C2D19]"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>{copy.downloadPng}</span>
-                      </a>
-                      {exportData.canShare && (
-                        <button
-                          type="button"
-                          onClick={handleSharePng}
-                          className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#1E2128]/30 bg-[#FDFBF7] px-4 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap hover:bg-[#FBF9F5]"
-                        >
-                          <Share2 className="h-3.5 w-3.5" />
-                          <span>{copy.sharePng}</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setExportData(null)}
-                        className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center px-3 text-[11.5px] text-[#6B707B] whitespace-nowrap hover:text-[#0E1013]"
-                      >
-                        {copy.closeExport}
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-          <div aria-hidden="true" className="perforation-edge mx-2 h-2.5 opacity-80" />
-        </motion.div>
-      </div>
-
-      {/* Full-width scrollable official scan reader modal */}
-      <AnimatePresence>
-        {readerOpen && (
-          <motion.div
-            key="scan-reader-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={specimen.printedPageLabel}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: staticMode ? 0 : 0.18 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D10]/82 p-3 backdrop-blur-sm sm:p-6"
-            onClick={() => setReaderOpen(false)}
-          >
-            <motion.div
-              initial={staticMode ? { scale: 1 } : { scale: 0.96, y: 12 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={staticMode ? { scale: 1 } : { scale: 0.97, y: 8 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-              className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[8px] border border-white/15 bg-[#FBF9F5] shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-[#DDD6C8] px-4 py-3">
-                <div className="min-w-0">
-                  <p className="font-mono-tech truncate text-[12px] font-semibold text-[#0E1013]">
-                    {specimen.printedPageLabel}
-                  </p>
-                  <p className="font-mono-tech truncate text-[11px] text-[#6B707B]">
-                    {copy.readerSheetHint}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setReaderOpen(false)}
-                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#1E2128]/25 px-4 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap hover:bg-[#F4EFE6]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>{copy.closeReader}</span>
-                </button>
-              </div>
-              <div className="overflow-auto bg-white p-3 sm:p-5">
-                <div
-                  className="relative"
-                  style={{ width: `max(100%, ${Math.min(1023, specimen.proofCropWidth)}px)` }}
-                >
-                  <img
-                    src={specimen.proofCropUrl}
-                    alt={specimen.proofCropAlt}
-                    width={specimen.proofCropWidth}
-                    height={specimen.proofCropHeight}
-                    referrerPolicy="no-referrer"
-                    className="block h-auto w-full"
-                  />
-                  {specimen.highlightRects.map((rect, idx) => (
-                    <span
-                      key={`modal-hl-${idx}`}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute bg-[#D9A441]/28"
-                      style={{
-                        top: `${rect.top}%`,
-                        left: `${rect.left}%`,
-                        width: `${rect.width}%`,
-                        height: `${rect.height}%`,
-                        mixBlendMode: 'multiply',
-                        boxShadow: 'inset 0 -2px 0 rgba(154, 99, 20, 0.55)',
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="border-t border-[#DDD6C8] bg-[#F4EFE6] px-4 py-2.5">
-                <p className="font-mono-tech text-[11px] text-[#3E424B]">
-                  {specimen.sourceTitle} · {specimen.pageAnchor}
+                  {col.tag}
+                </p>
+                <h3 className="font-display mt-2 text-[1.18rem] font-semibold text-[#0E1013]">
+                  {col.title}
+                </h3>
+                <p className="mt-1.5 text-[0.95rem] leading-[1.52] text-[#3E434C]">
+                  {col.body}
                 </p>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ))}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
