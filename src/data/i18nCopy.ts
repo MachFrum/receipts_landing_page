@@ -5,9 +5,6 @@ export type UiLang = 'en' | 'sw';
 export interface UiCopy {
   brandName: string;
   navItems: [string, string, string, string];
-  soundOn: string;
-  soundOff: string;
-  soundAria: string;
   langSwitchAria: string;
   mobileAskPill: string;
 
@@ -20,7 +17,6 @@ export interface UiCopy {
   composerChecksLeft: (n: number) => string;
   composerNoLogin: string;
   composerLimitNote: string;
-  noSocialOneLiner: string;
   previewShareBtn: string;
   copyCitationBtn: string;
   copiedLabel: string;
@@ -100,7 +96,6 @@ export interface UiCopy {
   moneySubhead: string;
   moneyTabPayslip: string;
   moneyTabKplc: string;
-  moneyPumpNote: string;
   payslipGrossLabel: string;
   payslipNetPayLabel: string;
   payslipTakeHomeShare: string;
@@ -178,9 +173,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
   en: {
     brandName: 'Kenya Receipts',
     navItems: ['01 The record', '02 47 Counties', '03 Not in the record', '04 Statutory math'],
-    soundOn: 'Sound: On',
-    soundOff: 'Sound: Off',
-    soundAria: 'Toggle desk stamp and paper sound effects',
     langSwitchAria: 'Switch language between English and Swahili',
     mobileAskPill: 'Ask a claim',
 
@@ -193,8 +185,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     composerChecksLeft: (n) => `${n} free checks today`,
     composerNoLogin: 'No login',
     composerLimitNote: 'Daily preview limit reached — browse all verified proofs below.',
-    noSocialOneLiner:
-      'We never follow or trust social media — only primary records (Hansard, Kenya Gazette, OAG, CoB, National Treasury).',
     previewShareBtn: 'Preview & share receipt',
     copyCitationBtn: 'Copy citation',
     copiedLabel: 'Citation copied',
@@ -304,8 +294,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       'Check monthly payslip deductions or calculate the gazetted EPRA fuel energy cost charge per kWh. Zero invented rates.',
     moneyTabPayslip: 'Payslip',
     moneyTabKplc: 'KPLC Fuel Cost Charge',
-    moneyPumpNote:
-      'Pump fuel levy breakdown unlocks once the current EPRA Gazette notice is indexed.',
     payslipGrossLabel: 'Gross monthly pay (KES)',
     payslipNetPayLabel: 'Monthly take-home pay',
     payslipTakeHomeShare: 'of gross',
@@ -384,9 +372,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
   sw: {
     brandName: 'Kenya Receipts',
     navItems: ['01 Rekodi', '02 Kaunti 47', '03 Haipo rekodini', '04 Hesabu'],
-    soundOn: 'Sauti: Washa',
-    soundOff: 'Sauti: Zima',
-    soundAria: 'Washa au zima sauti za muhuri na karatasi',
     langSwitchAria: 'Badilisha lugha kati ya Kiingereza na Kiswahili',
     mobileAskPill: 'Uliza dai',
 
@@ -399,8 +384,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     composerChecksLeft: (n) => `Ukaguzi ${n} wa bure leo`,
     composerNoLogin: 'Bila kuingia',
     composerLimitNote: 'Ukomo wa majaribio ya leo umefika — vinjari uthibitisho wote hapa chini.',
-    noSocialOneLiner:
-      'Hatufuati wala kuamini mitandao ya kijamii — rekodi rasmi pekee (Hansard, Gazeti la Kenya, OAG, CoB, Hazina ya Kitaifa).',
     previewShareBtn: 'Hakiki & shiriki risiti',
     copyCitationBtn: 'Nakili chanzo',
     copiedLabel: 'Chanzo kimenakiliwa',
@@ -510,8 +493,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       'Angalia makato ya mshahara kwa mwezi au kokotoa tozo rasmi ya mafuta ya umeme ya EPRA kwa kila kWh. Hakuna viwango vya kubuni.',
     moneyTabPayslip: 'Mshahara',
     moneyTabKplc: 'Tozo ya Mafuta KPLC',
-    moneyPumpNote:
-      'Mgawanyo wa kodi za mafuta ya pampu utafunguliwa notisi mpya ya Gazeti la EPRA itakapoorodheshwa.',
     payslipGrossLabel: 'Mshahara wa jumla (KES)',
     payslipNetPayLabel: 'Mshahara wa mkononi',
     payslipTakeHomeShare: 'ya jumla',

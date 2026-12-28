@@ -90,13 +90,13 @@ export function RegistryAccessFaq({
             >
               {copy.registryHeading}
             </h2>
-            <span className="font-mono-tech border border-[#8C2D19] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#8C2D19]">
+            <span className="font-mono-tech rounded-full border border-[#8C2D19] px-3.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#8C2D19]">
               {copy.registryExclusionStamp}
             </span>
           </div>
 
           {/* Desktop 2-col index rail + crossfade specimen card */}
-          <div className="mt-7 hidden grid-cols-12 border border-[#DCD5C9] lg:grid">
+          <div className="mt-7 hidden grid-cols-12 overflow-hidden rounded-3xl border border-[#DCD5C9] lg:grid">
             <div className="col-span-5 divide-y divide-[#DCD5C9] border-r border-[#DCD5C9]">
               {PRIMARY_REGISTRIES.map((reg) => {
                 const isActive = reg.id === activeReg.id;
@@ -160,9 +160,9 @@ export function RegistryAccessFaq({
                       {((activeReg.pages / COVERAGE_FALLBACK.total_pages) * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 w-full bg-[#E6DFD2]">
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E6DFD2]">
                     <div
-                      className={`h-full bg-[#8C2D19] ${
+                      className={`h-full rounded-full bg-[#8C2D19] ${
                         isLite ? 'ink-bar-instant' : 'ink-bar-smooth'
                       }`}
                       style={{
@@ -201,7 +201,7 @@ export function RegistryAccessFaq({
           </div>
 
           {/* Mobile <details> accordions (01 OAG Audits open by default) */}
-          <div className="mt-6 divide-y divide-[#DCD5C9] border border-[#DCD5C9] lg:hidden">
+          <div className="mt-6 divide-y divide-[#DCD5C9] overflow-hidden rounded-2xl border border-[#DCD5C9] lg:hidden">
             {PRIMARY_REGISTRIES.map((reg, idx) => (
               <details key={reg.id} open={idx === 0} className="faq-accordion bg-[#FFFFFF]">
                 <summary className="civic-summary flex min-h-[52px] cursor-pointer items-center justify-between gap-3 px-4">
@@ -234,7 +234,7 @@ export function RegistryAccessFaq({
             {copy.tiersHeading}
           </h2>
 
-          <div className="mt-6 grid grid-cols-1 border border-[#DCD5C9] md:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 overflow-hidden rounded-3xl border border-[#DCD5C9] md:grid-cols-3">
             {/* Tier 1: Citizen Free Forever */}
             <div className="flex flex-col justify-between border-b border-[#DCD5C9] bg-[#FAF6EE] p-5 md:border-r md:border-b-0">
               <div>
@@ -242,7 +242,7 @@ export function RegistryAccessFaq({
                   <span className="font-semibold uppercase tracking-[0.06em] text-[#1F6B45]">
                     {copy.tierLiveBadge}
                   </span>
-                  <span className="border border-[#DCD5C9] bg-[#FFFFFF] px-2 py-0.5 text-[#3E434C]">
+                  <span className="rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-2.5 py-0.5 text-[#3E434C]">
                     {lang === 'sw' ? '+ Pasi 1 ya Pro / Siku (Wave 3)' : '+ 1 Pro Pass / Day (Wave 3)'}
                   </span>
                 </div>
@@ -284,7 +284,7 @@ export function RegistryAccessFaq({
               <button
                 type="button"
                 onClick={() => handleJoinTier('analyst-pro')}
-                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
+                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
               >
                 {copy.tierCtaWaitlist}
               </button>
@@ -311,7 +311,7 @@ export function RegistryAccessFaq({
               <button
                 type="button"
                 onClick={() => handleJoinTier('civic-desk')}
-                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
+                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
               >
                 {copy.tierCtaWaitlist}
               </button>
@@ -321,9 +321,9 @@ export function RegistryAccessFaq({
           {/* Inline Waitlist Preview Form (localStorage adapter, ready to swap to backend) */}
           <form
             onSubmit={handleSubmit}
-            className="mt-5 border border-[#DCD5C9] bg-[#FAF6EE] p-4 sm:p-5"
+            className="mt-5 rounded-3xl border border-[#DCD5C9] bg-[#FAF6EE] p-4 sm:p-5"
           >
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-[#3E434C]">
                 <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 font-mono-tech text-[11.5px]">
                   <input
@@ -345,7 +345,7 @@ export function RegistryAccessFaq({
                 </label>
               </div>
 
-              <div className="ink-underline-sweep flex w-full max-w-md items-center gap-2 border-b border-[#0E1013] pb-1">
+              <div className="flex w-full max-w-md items-center gap-2 rounded-full border border-[#0E1013] bg-[#FFFFFF] py-1 pr-1 pl-4 transition-colors focus-within:border-[#8C2D19]">
                 <label htmlFor="waitlist-email" className="sr-only">
                   Email address
                 </label>
@@ -361,7 +361,7 @@ export function RegistryAccessFaq({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="font-mono-tech min-h-[40px] shrink-0 cursor-pointer bg-[#8C2D19] px-4 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10] disabled:opacity-60"
+                  className="font-mono-tech min-h-[40px] shrink-0 cursor-pointer rounded-full bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10] disabled:opacity-60"
                 >
                   {copy.waitlistSubmit}
                 </button>

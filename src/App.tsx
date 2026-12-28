@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { Volume2, VolumeX } from 'lucide-react';
 import { AbstentionBand } from './components/AbstentionBand';
 import { WaxSealMark } from './components/BroadsideMarks';
 import { ClosingColophon } from './components/ClosingColophon';
@@ -55,7 +54,6 @@ export function App() {
   const { tier, isLite, canUse3D } = useFidelityTier();
 
   const [lang, setLang] = useState<UiLang>('en');
-  const [soundEnabled, setSoundEnabled] = useState(false);
   const [checksRemaining, setChecksRemaining] = useState<number>(readInitialChecks);
 
   const [activeSpecimenId, setActiveSpecimenId] = useState<string>(
@@ -327,7 +325,7 @@ export function App() {
                 })}
               </nav>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center">
                 <button
                   type="button"
                   onClick={() => setLang((l) => (l === 'en' ? 'sw' : 'en'))}
@@ -339,23 +337,6 @@ export function App() {
                     |
                   </span>
                   <span className={lang === 'sw' ? 'text-[#8C2D19]' : 'text-[#5C626E]'}>SW</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSoundEnabled((s) => !s)}
-                  aria-pressed={soundEnabled}
-                  aria-label={copy.soundAria}
-                  className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#DCD5C9] bg-[#FFFFFF] px-2.5 text-[11px] font-medium whitespace-nowrap text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013]"
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="h-3.5 w-3.5 text-[#8C2D19]" aria-hidden="true" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-[#5C626E]" aria-hidden="true" />
-                  )}
-                  <span className="hidden sm:inline">
-                    {soundEnabled ? copy.soundOn : copy.soundOff}
-                  </span>
                 </button>
               </div>
             </div>
@@ -381,7 +362,6 @@ export function App() {
               onSubmitQuery={handleRouteQuery}
               checksRemaining={checksRemaining}
               routeNotice={routeNotice}
-              soundEnabled={soundEnabled}
               isLite={isLite}
               onOpenLightbox={setLightboxSpecimen}
               onOpenScanLoupe={setScanLoupeSpecimen}
@@ -401,7 +381,6 @@ export function App() {
               onSelectCounty={setSelectedCountyCode}
               canUse3D={canUse3D}
               isLite={isLite}
-              soundEnabled={soundEnabled}
               onDialogStateChange={setAtlasDialogOpen}
             />
 
@@ -414,7 +393,6 @@ export function App() {
                 setCustomRefusalQuery(null);
               }}
               customQuery={customRefusalQuery}
-              soundEnabled={soundEnabled}
               isLite={isLite}
             />
 
@@ -441,7 +419,6 @@ export function App() {
             <ClosingColophon
               copy={copy}
               lang={lang}
-              onToggleLang={() => setLang((l) => (l === 'en' ? 'sw' : 'en'))}
               onSubmitQuery={handleRouteQuery}
               onJumpToSection={scrollToSection}
               onDialogStateChange={setColophonDialogOpen}
@@ -472,7 +449,6 @@ export function App() {
             onClose={() => setLightboxSpecimen(null)}
             copy={copy}
             lang={lang}
-            soundEnabled={soundEnabled}
             isLite={isLite}
           />
 

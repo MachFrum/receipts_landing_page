@@ -61,13 +61,13 @@ export function ManifestoStrip({
         </h2>
 
         {/* Interactive rolling ledger counters jumping to #registries */}
-        <div className="mt-7 grid grid-cols-2 border-t border-l border-[#FDFBF7]/25 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {COUNTER_ITEMS.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => onJumpToRegistry(item.registryId)}
-              className="group relative min-h-[74px] cursor-pointer border-r border-b border-[#FDFBF7]/20 px-3.5 py-4 text-left transition-colors hover:bg-[#641E10]"
+              className="group relative min-h-[78px] cursor-pointer rounded-2xl border border-[#FDFBF7]/25 px-4 py-4 text-left transition-colors hover:bg-[#641E10]"
             >
               <span
                 aria-hidden="true"

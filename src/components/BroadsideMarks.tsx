@@ -52,7 +52,7 @@ export function VerdictStamp({
 
   return (
     <span
-      className={`font-mono-tech inline-flex shrink-0 items-center rounded-[1px] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] select-none ${className}`}
+      className={`font-mono-tech inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] select-none ${className}`}
       style={{
         color,
         backgroundColor: bg,

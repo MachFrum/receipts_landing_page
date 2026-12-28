@@ -8,7 +8,6 @@ import {
 import { m } from 'motion/react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
 import { OFFICIAL_INDEX_NAMES, REFUSAL_SPECIMENS } from '../data/realLandingData';
-import { playPaperRustle, playStampThud } from '../utils/deskAudio';
 
 interface AbstentionBandProps {
   copy: UiCopy;
@@ -16,7 +15,6 @@ interface AbstentionBandProps {
   activeRefusalId: string;
   onSelectRefusal: (id: string) => void;
   customQuery: string | null;
-  soundEnabled: boolean;
   isLite: boolean;
 }
 
@@ -26,7 +24,6 @@ export function AbstentionBand({
   activeRefusalId,
   onSelectRefusal,
   customQuery,
-  soundEnabled,
   isLite,
 }: AbstentionBandProps) {
   const activeIdx = Math.max(
@@ -47,10 +44,6 @@ export function AbstentionBand({
 
   const handleSelect = (id: string) => {
     if (id === activeRefusalId && !customQuery) return;
-    if (soundEnabled) {
-      playPaperRustle();
-      window.setTimeout(() => playStampThud(), 220);
-    }
     onSelectRefusal(id);
   };
 
@@ -141,7 +134,7 @@ export function AbstentionBand({
               {copy.covenants.map((cov) => (
                 <div
                   key={cov.num}
-                  className="border border-[#2C313A] bg-[#1B1E23]/95 p-4"
+                  className="rounded-2xl border border-[#2C313A] bg-[#1B1E23]/95 p-4"
                 >
                   <p className="font-mono-tech text-[11px] font-semibold text-[#D49456]">
                     {cov.num} · {cov.title}
@@ -161,11 +154,11 @@ export function AbstentionBand({
             onPointerDown={handleSwipeStart}
             onPointerUp={handleSwipeEnd}
           >
-            <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div
                 role="tablist"
                 aria-label="Institutional refusal specimens"
-                className="flex items-end gap-1 overflow-x-auto no-scrollbar"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
               >
                 {REFUSAL_SPECIMENS.map((item) => {
                   const isActive = !customQuery && item.id === active.id;
@@ -176,9 +169,9 @@ export function AbstentionBand({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelect(item.id)}
-                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer border border-b-0 px-3 text-[11px] whitespace-nowrap transition-colors ${
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full border px-4 text-[11px] whitespace-nowrap transition-colors ${
                         isActive
-                          ? 'relative z-20 -mb-px border-[#9AA8C7] bg-[#1B1E23] font-semibold text-[#F4F0E8]'
+                          ? 'border-[#9AA8C7] bg-[#1B1E23] font-semibold text-[#F4F0E8]'
                           : 'border-[#2C313A] bg-[#121417] text-[#A6ACB8] hover:text-[#F4F0E8]'
                       }`}
                     >
@@ -188,7 +181,7 @@ export function AbstentionBand({
                   );
                 })}
               </div>
-              <span className="font-mono-tech pb-2 text-[11px] font-semibold text-[#A6ACB8]">
+              <span className="font-mono-tech text-[11px] font-semibold text-[#A6ACB8]">
                 {active.deckIndex} / 03
               </span>
             </div>
@@ -201,7 +194,7 @@ export function AbstentionBand({
                   lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel
                 }`}
                 onClick={() => handleSelect(nextTwo.id)}
-                className="group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end border border-[#2C313A] bg-[#15181C] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
+                className="group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end rounded-3xl border border-[#2C313A] bg-[#15181C] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
               >
                 <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#A6ACB8]/70 transition-colors [writing-mode:vertical-rl] group-hover:text-[#E07A68]">
                   {nextTwo.deckIndex}
@@ -214,7 +207,7 @@ export function AbstentionBand({
                   lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel
                 }`}
                 onClick={() => handleSelect(nextOne.id)}
-                className="group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end border border-[#2C313A] bg-[#181B20] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
+                className="group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end rounded-3xl border border-[#2C313A] bg-[#181B20] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
               >
                 <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#A6ACB8]/70 transition-colors [writing-mode:vertical-rl] group-hover:text-[#E07A68]">
                   {nextOne.deckIndex}
@@ -227,19 +220,19 @@ export function AbstentionBand({
                 initial={isLite ? false : { opacity: 0.9, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: isLite ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 border border-[#9AA8C7]/65 bg-[#1B1E23] p-5 sm:p-7"
+                className="relative z-10 rounded-3xl border border-[#9AA8C7]/65 bg-[#1B1E23] p-5 sm:p-7"
                 style={{
                   boxShadow:
                     '1px 1px 0 #2C313A, 4px 4px 0 #121417, 5px 5px 0 #2C313A',
                 }}
               >
                 {/* Sequential 5-registry forensic audit sweep strip */}
-                <div className="font-mono-tech flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-[#2C313A] pb-3.5 text-[10.5px] uppercase tracking-[0.06em] text-[#A6ACB8]">
+                <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-[#2C313A] pb-3.5 text-[10.5px] uppercase tracking-[0.06em] text-[#A6ACB8]">
                   <span className="text-[#9AA8C7]">{copy.refusalCheckedLabel}:</span>
                   {OFFICIAL_INDEX_NAMES.map((reg, idx) => (
                     <span
                       key={`${reg}-${stampKey}`}
-                      className={`whitespace-nowrap px-1.5 py-0.5 text-[#F4F0E8] ${
+                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[#F4F0E8] ${
                         isLite ? '' : 'audit-cell-sweep'
                       }`}
                       style={isLite ? undefined : { animationDelay: `${idx * 45}ms` }}
@@ -269,7 +262,7 @@ export function AbstentionBand({
                     }
                   >
                     <span
-                      className="font-mono-tech inline-flex border-2 border-[#9AA8C7] bg-[#121417] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AA8C7]"
+                      className="font-mono-tech inline-flex rounded-full border-2 border-[#9AA8C7] bg-[#121417] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9AA8C7]"
                       style={{ boxShadow: 'inset 0 0 0 1px rgba(154,168,199,0.28)' }}
                     >
                       {displayStamp}

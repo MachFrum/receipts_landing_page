@@ -8,21 +8,14 @@ import {
   useState,
 } from 'react';
 import { m } from 'motion/react';
-import { Check, Copy, Maximize2, Share2 } from 'lucide-react';
+import { Maximize2, Share2 } from 'lucide-react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
   COMPOSER_PLACEHOLDERS,
-  HERO_STARTERS,
   REAL_HERO_SPECIMENS,
   type RealHeroSpecimen,
 } from '../data/realLandingData';
-import {
-  buildCitationText,
-  detectComposerMode,
-  getReceiptDeepLink,
-  VERDICT_HEX,
-} from '../utils/civicMath';
-import { playPaperRustle, playStampThud } from '../utils/deskAudio';
+import { VERDICT_HEX } from '../utils/civicMath';
 import { VerdictStamp } from './BroadsideMarks';
 
 interface HeroProofStageProps {
@@ -33,7 +26,6 @@ interface HeroProofStageProps {
   onSubmitQuery: (query: string) => void;
   checksRemaining: number;
   routeNotice: string | null;
-  soundEnabled: boolean;
   isLite: boolean;
   onOpenLightbox: (specimen: RealHeroSpecimen) => void;
   onOpenScanLoupe: (specimen: RealHeroSpecimen) => void;
@@ -141,7 +133,6 @@ export function HeroProofStage({
   onSubmitQuery,
   checksRemaining,
   routeNotice,
-  soundEnabled,
   isLite,
   onOpenLightbox,
   onOpenScanLoupe,
@@ -153,7 +144,6 @@ export function HeroProofStage({
 
   // Choreography beat: 0 -> 160ms highlight -> 360ms redline -> 620ms stamp
   const [beat, setBeat] = useState<number>(isLite ? 3 : 0);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLiteScan, setShowLiteScan] = useState<Record<string, boolean>>({});
 
   // 1.75x circular optical loupe state (desktop pointer hover only)
@@ -169,7 +159,6 @@ export function HeroProofStage({
 
   const deskRef = useRef<HTMLFormElement | null>(null);
   const swipeStartRef = useRef<number | null>(null);
-  const hasPlayedInitialSound = useRef(false);
 
   const activeIdx = Math.max(
     0,
@@ -180,7 +169,6 @@ export function HeroProofStage({
   const nextTwo = REAL_HERO_SPECIMENS[(activeIdx + 2) % REAL_HERO_SPECIMENS.length];
 
   const placeholders = COMPOSER_PLACEHOLDERS[lang];
-  const detectedMode = detectComposerMode(queryText);
 
   // Cycle placeholders every 4.5s, pausing on focus or when typing
   useEffect(() => {
@@ -200,23 +188,16 @@ export function HeroProofStage({
     setBeat(0);
     const t1 = window.setTimeout(() => setBeat(1), 160);
     const t2 = window.setTimeout(() => setBeat(2), 360);
-    const t3 = window.setTimeout(() => {
-      setBeat(3);
-      if (soundEnabled && hasPlayedInitialSound.current) {
-        playStampThud();
-      }
-      hasPlayedInitialSound.current = true;
-    }, 620);
+    const t3 = window.setTimeout(() => setBeat(3), 620);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [activeSpecimenId, isLite, soundEnabled]);
+  }, [activeSpecimenId, isLite]);
 
   const handleSelectCard = (id: string) => {
     if (id === activeSpecimenId) return;
-    if (soundEnabled) playPaperRustle();
     setLoupe((prev) => ({ ...prev, active: false }));
     onSelectSpecimen(id);
   };
@@ -241,24 +222,6 @@ export function HeroProofStage({
       return;
     }
     onSubmitQuery(trimmed);
-  };
-
-  const handleCopyCitation = async (specimen: RealHeroSpecimen) => {
-    const text = buildCitationText({
-      verdict: specimen.verdict,
-      claim: lang === 'sw' ? specimen.claimSw : specimen.claim,
-      quote: specimen.verbatimQuote,
-      sourceTitle: specimen.sourceTitle,
-      pageAnchor: specimen.pageAnchor,
-      shareUrl: getReceiptDeepLink(specimen.id),
-    });
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(specimen.id);
-      window.setTimeout(() => setCopiedId(null), 2200);
-    } catch {
-      setCopiedId(null);
-    }
   };
 
   const handleScanMouseMove = (e: ReactMouseEvent<HTMLButtonElement>) => {
@@ -352,24 +315,11 @@ export function HeroProofStage({
               onSubmit={handleComposerSubmit}
               onMouseMove={handleDeskMouseMove}
               onMouseLeave={handleDeskMouseLeave}
-              className="paper-chamber paper-lamp-surface ink-underline-sweep relative mt-5 overflow-hidden rounded-[2px] p-4"
+              className="paper-chamber paper-lamp-surface relative mt-5 overflow-hidden rounded-3xl p-5 transition-colors focus-within:border-[#8C2D19]"
             >
-              <div className="relative z-10 flex items-center justify-between gap-2 pb-2">
-                <div className="font-mono-tech flex items-center gap-2 text-[11px] font-semibold text-[#5C626E]">
-                  <span
-                    className={`inline-block text-[13px] font-bold text-[#8C2D19] transition-transform duration-300 ${
-                      composerFocused ? 'rotate-90' : ''
-                    }`}
-                    aria-hidden="true"
-                  >
-                    §
-                  </span>
-                  <span className="uppercase tracking-[0.06em]">
-                    {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
-                  </span>
-                </div>
-                <span className="font-mono-tech border border-[#DCD5C9] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0E1013]">
-                  {detectedMode}
+              <div className="relative z-10 pb-2">
+                <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+                  {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
                 </span>
               </div>
 
@@ -401,7 +351,7 @@ export function HeroProofStage({
                 </p>
                 <button
                   type="submit"
-                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-[2px] bg-[#8C2D19] px-4 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
+                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full bg-[#8C2D19] px-5 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
                 >
                   {copy.composerCta}
                 </button>
@@ -412,7 +362,7 @@ export function HeroProofStage({
             {routeNotice && (
               <p
                 role="status"
-                className="font-mono-tech mt-2.5 border border-[#8C2D19]/35 bg-[#F8EFEC] px-3 py-2 text-[11px] font-medium text-[#8C2D19]"
+                className="font-mono-tech mt-2.5 rounded-2xl border border-[#8C2D19]/35 bg-[#F8EFEC] px-4 py-2 text-[11px] font-medium text-[#8C2D19]"
               >
                 {routeNotice}
               </p>
@@ -422,29 +372,6 @@ export function HeroProofStage({
                 {copy.composerLimitNote}
               </p>
             )}
-
-            {/* Starter Links (1 quiet underlined line — zero pills) */}
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px]">
-              {HERO_STARTERS[lang].map((starter, idx) => (
-                <button
-                  key={starter.label}
-                  type="button"
-                  onClick={() => {
-                    setQueryText(starter.query);
-                    onSubmitQuery(starter.query);
-                  }}
-                  className={`font-mono-tech cursor-pointer text-left text-[#3E434C] underline decoration-[#DCD5C9] underline-offset-4 transition-colors hover:text-[#8C2D19] hover:decoration-[#8C2D19] ${
-                    idx === 2 ? 'hidden sm:inline-block' : 'inline-block'
-                  }`}
-                >
-                  {starter.label}
-                </button>
-              ))}
-            </div>
-
-            <p className="font-mono-tech mt-4 border-t border-[#DCD5C9] pt-3 text-[11px] leading-[1.5] text-[#5C626E]">
-              {copy.noSocialOneLiner}
-            </p>
           </div>
 
           {/* Right 7 Columns: 3-Card Scan-Backed Physical Stacked Receipts */}
@@ -454,12 +381,12 @@ export function HeroProofStage({
             onPointerDown={handleSwipeStart}
             onPointerUp={handleSwipeEnd}
           >
-            {/* 44px Top Folder Tabs + 01 / 03 Tabular Counter */}
-            <div className="flex flex-wrap items-end justify-between gap-2">
+            {/* 44px Top Pill Tabs + 01 / 03 Tabular Counter */}
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div
                 role="tablist"
                 aria-label="Verified primary receipt stack"
-                className="flex items-end gap-1 overflow-x-auto no-scrollbar"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
               >
                 {REAL_HERO_SPECIMENS.map((item) => {
                   const isActive = item.id === activeSpecimen.id;
@@ -470,10 +397,10 @@ export function HeroProofStage({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelectCard(item.id)}
-                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer border border-b-0 px-3 text-[11px] whitespace-nowrap transition-colors ${
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full border px-4 text-[11px] whitespace-nowrap transition-colors ${
                         isActive
-                          ? 'relative z-20 -mb-px rounded-t-[2px] border-[#0E1013] bg-[#FFFFFF] font-semibold text-[#0E1013]'
-                          : 'rounded-t-[1px] border-[#DCD5C9] bg-[#F4F0E8] text-[#5C626E] hover:bg-[#FAF6EE] hover:text-[#0E1013]'
+                          ? 'border-[#0E1013] bg-[#FFFFFF] font-semibold text-[#0E1013]'
+                          : 'border-[#DCD5C9] bg-[#F4F0E8] text-[#5C626E] hover:bg-[#FAF6EE] hover:text-[#0E1013]'
                       }`}
                     >
                       <span className="mr-1.5 text-[#8C2D19]">{item.deckIndex}</span>
@@ -482,7 +409,7 @@ export function HeroProofStage({
                   );
                 })}
               </div>
-              <span className="font-mono-tech pb-2 text-[11px] font-semibold text-[#5C626E]">
+              <span className="font-mono-tech text-[11px] font-semibold text-[#5C626E]">
                 {activeSpecimen.deckIndex} / 03
               </span>
             </div>
@@ -496,7 +423,7 @@ export function HeroProofStage({
                   lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel
                 }`}
                 onClick={() => handleSelectCard(nextTwo.id)}
-                className="paper-sheet group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end rounded-[1px] bg-[#EAE3D5] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
+                className="paper-sheet group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end rounded-3xl bg-[#EAE3D5] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
               >
                 <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
                   {nextTwo.deckIndex}
@@ -509,7 +436,7 @@ export function HeroProofStage({
                   lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel
                 }`}
                 onClick={() => handleSelectCard(nextOne.id)}
-                className="paper-sheet group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end rounded-[1px] bg-[#F4EFE5] p-1.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
+                className="paper-sheet group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end rounded-3xl bg-[#F4EFE5] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
               >
                 <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
                   {nextOne.deckIndex}
@@ -525,7 +452,7 @@ export function HeroProofStage({
                   duration: isLite ? 0 : 0.3,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="relative z-10 rounded-[1px] border border-[#0E1013] bg-[#FFFFFF] p-4 sm:p-6"
+                className="relative z-10 rounded-3xl border border-[#0E1013] bg-[#FFFFFF] p-4 sm:p-6"
                 style={{
                   boxShadow:
                     '1px 1px 0 #0E1013, 4px 4px 0 #F4F0E8, 5px 5px 0 #DCD5C9',
@@ -590,9 +517,9 @@ export function HeroProofStage({
                             {lang === 'sw' ? reality.ratioTextSw : reality.ratioText}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-2 w-full bg-[#ECE6DA]">
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#ECE6DA]">
                           <div
-                            className="h-full origin-left transition-transform duration-300"
+                            className="h-full origin-left rounded-full transition-transform duration-300"
                             style={{
                               width: `${Math.max(2, reality.sharePct)}%`,
                               backgroundColor: reality.color,
@@ -608,7 +535,7 @@ export function HeroProofStage({
                     )}
 
                     {/* Verbatim English printed record (always preserved verbatim) */}
-                    <div className="mt-3.5 border border-[#DCD5C9] bg-[#FAF6EE] p-3">
+                    <div className="mt-3.5 rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] p-3.5">
                       <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
                         {copy.verbatimRecordLabel}
                       </p>
@@ -629,7 +556,7 @@ export function HeroProofStage({
                             setLoupe((prev) => ({ ...prev, active: false }))
                           }
                           aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
-                          className="group relative block w-full cursor-crosshair overflow-hidden border border-[#0E1013] bg-white text-left"
+                          className="group relative block w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#0E1013] bg-white text-left"
                         >
                           <img
                             src={activeSpecimen.proofCropUrl}
@@ -699,7 +626,7 @@ export function HeroProofStage({
                                     'linear-gradient(145deg, rgba(255,255,255,0.28) 0%, transparent 42%, rgba(14,16,19,0.06) 100%)',
                                 }}
                               />
-                              <span className="font-mono-tech absolute bottom-2 left-1/2 -translate-x-1/2 bg-[#0E1013]/85 px-1.5 py-[1px] text-[8.5px] font-semibold tracking-[0.06em] text-[#FDFBF7]">
+                              <span className="font-mono-tech absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#0E1013]/85 px-2 py-[1px] text-[8.5px] font-semibold tracking-[0.06em] text-[#FDFBF7]">
                                 1.75×
                               </span>
                             </span>
@@ -711,7 +638,7 @@ export function HeroProofStage({
                         </div>
                       </>
                     ) : (
-                      <div className="border border-[#DCD5C9] bg-[#FAF6EE] p-4">
+                      <div className="rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] p-4">
                         <p className="font-mono-tech text-[11px] font-semibold text-[#8C2D19]">
                           {copy.htmlFallbackNotice}
                         </p>
@@ -733,7 +660,7 @@ export function HeroProofStage({
                                 [activeSpecimen.id]: true,
                               }))
                             }
-                            className="font-mono-tech mt-2 min-h-[40px] cursor-pointer border border-[#0E1013] bg-white px-3 text-[11px] font-semibold text-[#0E1013]"
+                            className="font-mono-tech mt-2 min-h-[40px] cursor-pointer rounded-full border border-[#0E1013] bg-white px-4 text-[11px] font-semibold text-[#0E1013]"
                           >
                             {copy.openScanBtn}
                           </button>
@@ -743,7 +670,7 @@ export function HeroProofStage({
 
                     {/* Monospace audit tape */}
                     {activeSpecimen.tapeLines && (
-                      <pre className="font-mono-tech mt-3 overflow-x-auto border border-[#DCD5C9] bg-[#FAF6EE] px-3 py-2 text-[11px] leading-[1.6] text-[#3E434C]">
+                      <pre className="font-mono-tech mt-3 overflow-x-auto rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] px-4 py-2.5 text-[11px] leading-[1.6] text-[#3E434C]">
                         {activeSpecimen.tapeLines.join('\n')}
                       </pre>
                     )}
@@ -751,33 +678,15 @@ export function HeroProofStage({
                 </div>
 
                 {/* Card footer actions */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#DCD5C9] pt-3.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenLightbox(activeSpecimen)}
-                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#8C2D19] px-3.5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      <span>{copy.previewShareBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCitation(activeSpecimen)}
-                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#F4F0E8]"
-                    >
-                      {copiedId === activeSpecimen.id ? (
-                        <Check className="h-3.5 w-3.5 text-[#1F6B45]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      <span>
-                        {copiedId === activeSpecimen.id
-                          ? copy.copiedLabel
-                          : copy.copyCitationBtn}
-                      </span>
-                    </button>
-                  </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[#DCD5C9] pt-3.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenLightbox(activeSpecimen)}
+                    className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>{copy.previewShareBtn}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onOpenScanLoupe(activeSpecimen)}
@@ -797,7 +706,7 @@ export function HeroProofStage({
           <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5C626E]">
             {copy.bridgeHeading}
           </p>
-          <div className="mt-4 grid grid-cols-1 gap-0 border border-[#DCD5C9] md:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-0 overflow-hidden rounded-3xl border border-[#DCD5C9] md:grid-cols-3">
             {copy.bridgeCols.map((col, idx) => (
               <div
                 key={col.tag}

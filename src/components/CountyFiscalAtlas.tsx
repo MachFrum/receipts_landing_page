@@ -12,7 +12,6 @@ import {
   KENYA_MAP_VIEWBOX,
 } from '../data/kenyaMapPaths';
 import { formatKes, formatKesCompact } from '../utils/civicMath';
-import { playPaperRustle, playStampThud } from '../utils/deskAudio';
 import type { CountiesSceneController, ProjectedPin } from './CountiesScene3D';
 
 interface CountyFiscalAtlasProps {
@@ -22,7 +21,6 @@ interface CountyFiscalAtlasProps {
   onSelectCounty: (code: string) => void;
   canUse3D: boolean;
   isLite: boolean;
-  soundEnabled: boolean;
   onDialogStateChange: (open: boolean) => void;
 }
 
@@ -51,7 +49,6 @@ export function CountyFiscalAtlas({
   onSelectCounty,
   canUse3D,
   isLite,
-  soundEnabled,
   onDialogStateChange,
 }: CountyFiscalAtlasProps) {
   const [mapMode, setMapMode] = useState<'3d' | '2d'>(canUse3D && !isLite ? '3d' : '2d');
@@ -191,19 +188,16 @@ export function CountyFiscalAtlas({
   function handleCountyTap(code: string) {
     if (comparePhase === 'COMPARE_ARMED') {
       if (code === countyACode) return;
-      if (soundEnabled) playStampThud();
       setCountyBCode(code);
       setComparePhase('COMPARE_MODAL_OPEN');
       return;
     }
-    if (soundEnabled) playPaperRustle();
     setCountyACode(code);
     onSelectCounty(code);
     setComparePhase('COUNTY_A_OPEN');
   }
 
   const handleQuickCompare = () => {
-    if (soundEnabled) playStampThud();
     setCountyACode('047'); // Nairobi City
     setCountyBCode('001'); // Mombasa
     setComparePhase('COMPARE_MODAL_OPEN');
@@ -253,7 +247,7 @@ export function CountyFiscalAtlas({
             <button
               type="button"
               onClick={handleQuickCompare}
-              className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#8C2D19] hover:border-[#8C2D19] hover:text-[#FDFBF7]"
+              className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#8C2D19] hover:border-[#8C2D19] hover:text-[#FDFBF7]"
             >
               {copy.atlasQuickCompare}
             </button>
@@ -265,7 +259,7 @@ export function CountyFiscalAtlas({
               id="county-az-select"
               value={countyACode}
               onChange={(e) => handleCountyTap(e.target.value)}
-              className="font-mono-tech min-h-[44px] cursor-pointer rounded-[1px] border border-[#0E1013] bg-[#FFFFFF] px-3 text-[11.5px] font-medium text-[#0E1013]"
+              className="font-mono-tech min-h-[44px] cursor-pointer rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[11.5px] font-medium text-[#0E1013]"
             >
               <option value="" disabled>
                 {copy.atlasSelectPlaceholder}
@@ -282,7 +276,7 @@ export function CountyFiscalAtlas({
               <div
                 role="group"
                 aria-label="Map display mode"
-                className="inline-flex border border-[#0E1013] bg-[#FFFFFF]"
+                className="inline-flex rounded-full border border-[#0E1013] bg-[#FFFFFF] p-0.5"
               >
                 {(['2d', '3d'] as const).map((m) => (
                   <button
@@ -290,7 +284,7 @@ export function CountyFiscalAtlas({
                     type="button"
                     aria-pressed={effectiveMode === m}
                     onClick={() => setMapMode(m)}
-                    className={`font-mono-tech min-h-[42px] cursor-pointer px-3 text-[11px] font-semibold uppercase whitespace-nowrap transition-colors ${
+                    className={`font-mono-tech min-h-[40px] cursor-pointer rounded-full px-3.5 text-[11px] font-semibold uppercase whitespace-nowrap transition-colors ${
                       effectiveMode === m
                         ? 'bg-[#0E1013] text-[#FBF9F5]'
                         : 'text-[#3E434C] hover:text-[#0E1013]'
@@ -308,13 +302,13 @@ export function CountyFiscalAtlas({
         {comparePhase === 'COMPARE_ARMED' && (
           <div
             role="status"
-            className="font-mono-tech mt-5 flex flex-wrap items-center justify-between gap-2 border border-[#8C2D19] bg-[#8C2D19] px-4 py-2.5 text-[12px] font-semibold text-[#FDFBF7]"
+            className="font-mono-tech mt-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#8C2D19] bg-[#8C2D19] px-5 py-2.5 text-[12px] font-semibold text-[#FDFBF7] sm:rounded-full"
           >
             <span>{copy.atlasLockedBanner(countyA.name)}</span>
             <button
               type="button"
               onClick={() => setComparePhase('COUNTY_A_OPEN')}
-              className="min-h-[36px] cursor-pointer border border-[#FDFBF7]/60 px-3 text-[11px] uppercase hover:bg-[#641E10]"
+              className="min-h-[36px] cursor-pointer rounded-full border border-[#FDFBF7]/60 px-4 text-[11px] uppercase hover:bg-[#641E10]"
             >
               {copy.atlasCancelCompare}
             </button>
@@ -340,7 +334,7 @@ export function CountyFiscalAtlas({
               >
                 <span
                   aria-hidden="true"
-                  className="inline-block h-3 w-3 border border-[#0E1013]/40"
+                  className="inline-block h-3 w-3 rounded-full border border-[#0E1013]/40"
                   style={{
                     background: item.hatch
                       ? 'repeating-linear-gradient(45deg,#C8C0B4,#C8C0B4 2px,#4D5562 2px,#4D5562 3.5px)'
@@ -360,7 +354,7 @@ export function CountyFiscalAtlas({
         {/* Main Atlas Split: 8 cols Stage (3D Relief Plinth OR 2D SVG) | 4 cols Active County Dossier */}
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-8">
-            <div className="relative border border-[#DCD5C9] bg-[#F4F0E8]">
+            <div className="relative overflow-hidden rounded-3xl border border-[#DCD5C9] bg-[#F4F0E8]">
               {effectiveMode === '3d' ? (
                 <div className="relative h-[460px] w-full overflow-hidden sm:h-[520px]">
                   <div
@@ -380,7 +374,7 @@ export function CountyFiscalAtlas({
                       return (
                         <div
                           key={`${pin.code}-${pin.role}`}
-                          className={`font-mono-tech absolute -translate-x-1/2 -translate-y-full border px-2 py-0.5 text-[10px] font-semibold tracking-[0.04em] whitespace-nowrap transition-opacity duration-150 ${
+                          className={`font-mono-tech absolute -translate-x-1/2 -translate-y-full rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.04em] whitespace-nowrap transition-opacity duration-150 ${
                             isCompare
                               ? 'border-[#0E1013] bg-[#8C2D19] text-[#FDFBF7]'
                               : isSelected
@@ -406,14 +400,14 @@ export function CountyFiscalAtlas({
                   <div className="absolute top-3 right-3 flex items-center gap-1.5">
                     <span
                       aria-hidden="true"
-                      className="font-mono-tech inline-flex h-9 w-9 items-center justify-center border border-[#DCD5C9] bg-[#FBF9F5] text-[10.5px] font-bold text-[#0E1013]"
+                      className="font-mono-tech inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FBF9F5] text-[10.5px] font-bold text-[#0E1013]"
                     >
                       N↑
                     </span>
                     <button
                       type="button"
                       onClick={() => sceneCtrlRef.current?.resetView()}
-                      className="font-mono-tech inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 border border-[#0E1013] bg-[#FBF9F5] px-2.5 text-[10.5px] font-semibold text-[#0E1013] hover:bg-[#0E1013] hover:text-[#FBF9F5]"
+                      className="font-mono-tech inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#0E1013] bg-[#FBF9F5] px-3 text-[10.5px] font-semibold text-[#0E1013] hover:bg-[#0E1013] hover:text-[#FBF9F5]"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>{lang === 'sw' ? 'Rudisha' : 'Reset'}</span>
@@ -527,7 +521,7 @@ export function CountyFiscalAtlas({
 
           {/* Right 4 Columns: Active County Dossier Sheet */}
           <div className="lg:col-span-4">
-            <article className="paper-sheet rounded-[1px] border-[#0E1013] p-5">
+            <article className="paper-sheet rounded-3xl border-[#0E1013] p-5">
               <div className="flex items-start justify-between gap-3 border-b border-[#DCD5C9] pb-3.5">
                 <div>
                   <p className="font-mono-tech text-[11px] text-[#5C626E]">
@@ -540,7 +534,7 @@ export function CountyFiscalAtlas({
                 <button
                   type="button"
                   onClick={() => setComparePhase('COMPARE_ARMED')}
-                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#8C2D19] hover:border-[#8C2D19] hover:text-[#FDFBF7]"
+                  className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[11.5px] font-semibold text-[#0E1013] whitespace-nowrap transition-colors hover:bg-[#8C2D19] hover:border-[#8C2D19] hover:text-[#FDFBF7]"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   <span>{copy.atlasCompareBtn}</span>
@@ -548,7 +542,7 @@ export function CountyFiscalAtlas({
               </div>
 
               {countyA.oagStatus === 'not_submitted' ? (
-                <div className="mt-4 border border-[#4D5562]/40 bg-[#ECEEF1] p-4">
+                <div className="mt-4 rounded-2xl border border-[#4D5562]/40 bg-[#ECEEF1] p-4">
                   <p className="font-mono-tech text-[11.5px] font-semibold text-[#4D5562]">
                     {copy.atlasNotSubmittedTitle} ({countyA.pageAnchor})
                   </p>
@@ -634,7 +628,7 @@ export function CountyFiscalAtlas({
                 type="button"
                 onClick={() => setComparePhase('COUNTY_A_OPEN')}
                 aria-label={copy.closeLabel}
-                className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
+                className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -680,9 +674,9 @@ export function CountyFiscalAtlas({
                         <span className="font-semibold text-[#0E1013] whitespace-nowrap">
                           {c.actualOsrKes !== null ? formatKesCompact(c.actualOsrKes) : '—'}
                         </span>
-                        <div className="mt-1.5 h-2 w-full bg-[#ECE6DA]">
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#ECE6DA]">
                           <div
-                            className="h-full"
+                            className="h-full rounded-full"
                             style={{
                               width: `${Math.min(100, c.collectionPct ?? 0)}%`,
                               backgroundColor:
@@ -732,7 +726,7 @@ export function CountyFiscalAtlas({
                 <button
                   type="button"
                   onClick={handleCopyComparison}
-                  className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[11px] font-semibold text-[#0E1013] hover:bg-[#F4F0E8]"
+                  className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[11px] font-semibold text-[#0E1013] hover:bg-[#F4F0E8]"
                 >
                   {copiedCmp ? <Check className="h-3.5 w-3.5 text-[#1F6B45]" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copiedCmp ? copy.copiedLabel : copy.atlasCopyComparison}</span>
@@ -744,14 +738,14 @@ export function CountyFiscalAtlas({
                       setCountyBCode(null);
                       setComparePhase('COMPARE_ARMED');
                     }}
-                    className="font-mono-tech min-h-[44px] cursor-pointer border border-[#DCD5C9] px-3 text-[11px] font-semibold text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013]"
+                    className="font-mono-tech min-h-[44px] cursor-pointer rounded-full border border-[#DCD5C9] px-4 text-[11px] font-semibold text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013]"
                   >
                     {copy.atlasPickDiffB}
                   </button>
                   <button
                     type="button"
                     onClick={() => setComparePhase('COUNTY_A_OPEN')}
-                    className="font-mono-tech min-h-[44px] cursor-pointer bg-[#8C2D19] px-4 text-[11px] font-semibold text-[#FDFBF7] hover:bg-[#641E10]"
+                    className="font-mono-tech min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-5 text-[11px] font-semibold text-[#FDFBF7] hover:bg-[#641E10]"
                   >
                     {copy.atlasDone}
                   </button>

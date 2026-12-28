@@ -139,13 +139,13 @@ export function PayslipCalculator({
             </p>
           </div>
 
-          {/* 2 Live Tabs with animated terracotta indicator hairline */}
+          {/* 2 Live Pill Tabs */}
           <div
             role="tablist"
             aria-label="Everyday Kenyan money calculators"
-            className="flex flex-wrap border border-[#0E1013] bg-[#FFFFFF]"
+            className="inline-flex flex-wrap gap-1 rounded-full border border-[#0E1013] bg-[#FFFFFF] p-1"
           >
-            {(['payslip', 'kplc'] as const).map((tabId, i) => {
+            {(['payslip', 'kplc'] as const).map((tabId) => {
               const isSelected = activeTab === tabId;
               return (
                 <button
@@ -154,9 +154,7 @@ export function PayslipCalculator({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => onChangeTab(tabId)}
-                  className={`font-mono-tech relative flex min-h-[48px] cursor-pointer items-center gap-2 px-4 text-[12px] whitespace-nowrap transition-colors ${
-                    i === 0 ? 'border-r border-[#DCD5C9]' : ''
-                  } ${
+                  className={`font-mono-tech relative flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[12px] whitespace-nowrap transition-colors ${
                     isSelected
                       ? 'bg-[#0E1013] font-semibold text-[#FDFBF7]'
                       : 'text-[#3E434C] hover:text-[#0E1013]'
@@ -172,18 +170,6 @@ export function PayslipCalculator({
                       ? `KES ${Math.round(calc.netPayKes / 1000)}k`
                       : `KES ${fuelChargeKes.toFixed(0)}`}
                   </span>
-                  {isSelected && (
-                    <m.span
-                      layoutId="money-active-tab-bar"
-                      aria-hidden="true"
-                      className="absolute right-0 bottom-0 left-0 h-[3px] bg-[#8C2D19]"
-                      transition={
-                        isLite
-                          ? { duration: 0 }
-                          : { type: 'spring', stiffness: 520, damping: 38 }
-                      }
-                    />
-                  )}
                 </button>
               );
             })}
@@ -196,7 +182,7 @@ export function PayslipCalculator({
           initial={isLite ? false : { opacity: 0.9, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: isLite ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="paper-sheet mt-8 border-[#0E1013] p-5 sm:p-8"
+          className="paper-sheet mt-8 rounded-3xl border-[#0E1013] p-5 sm:p-8"
         >
           {activeTab === 'payslip' ? (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
@@ -209,7 +195,7 @@ export function PayslipCalculator({
                   >
                     {copy.payslipGrossLabel}
                   </label>
-                  <div className="flex min-h-[44px] items-center border border-[#0E1013] bg-[#FAF6EE] px-3">
+                  <div className="flex min-h-[44px] items-center rounded-full border border-[#0E1013] bg-[#FAF6EE] px-4">
                     <span className="font-mono-tech mr-1.5 text-[11px] text-[#5C626E]">KES</span>
                     <input
                       id="gross-salary-input"
@@ -253,7 +239,7 @@ export function PayslipCalculator({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onChangeGrossSalary(preset)}
-                        className={`font-mono-tech min-h-[44px] cursor-pointer border px-4 text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                        className={`font-mono-tech min-h-[44px] cursor-pointer rounded-full border px-4 text-[12px] font-semibold whitespace-nowrap transition-colors ${
                           active
                             ? 'border-[#8C2D19] bg-[#8C2D19] text-[#FDFBF7]'
                             : 'border-[#DCD5C9] bg-[#FAF6EE] text-[#0E1013] hover:border-[#0E1013]'
@@ -288,7 +274,7 @@ export function PayslipCalculator({
                 </div>
 
                 {/* Proportional horizontal ink bar (0ms instant drag bypass) */}
-                <div className="mt-4 flex h-4 w-full overflow-hidden border border-[#0E1013]/20 bg-[#F4F0E8]">
+                <div className="mt-4 flex h-4 w-full overflow-hidden rounded-full border border-[#0E1013]/20 bg-[#F4F0E8]">
                   {rows.map((r) => (
                     <span
                       key={r.label}
@@ -313,7 +299,7 @@ export function PayslipCalculator({
                         <dt className="flex items-center gap-2 text-[#3E434C]">
                           <span
                             aria-hidden="true"
-                            className="inline-block h-2.5 w-2.5 shrink-0"
+                            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: r.color }}
                           />
                           <span>{r.label}</span>
@@ -384,7 +370,7 @@ export function PayslipCalculator({
                   >
                     {copy.kplcUnitsLabel}
                   </label>
-                  <div className="flex min-h-[44px] items-center border border-[#0E1013] bg-[#FAF6EE] px-3">
+                  <div className="flex min-h-[44px] items-center rounded-full border border-[#0E1013] bg-[#FAF6EE] px-4">
                     <input
                       id="kplc-kwh-input"
                       type="number"
@@ -428,7 +414,7 @@ export function PayslipCalculator({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onChangeKplcKwh(preset)}
-                        className={`font-mono-tech min-h-[44px] cursor-pointer border px-3.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                        className={`font-mono-tech min-h-[44px] cursor-pointer rounded-full border px-4 text-[12px] font-semibold whitespace-nowrap transition-colors ${
                           active
                             ? 'border-[#8C2D19] bg-[#8C2D19] text-[#FDFBF7]'
                             : 'border-[#DCD5C9] bg-[#FAF6EE] text-[#0E1013] hover:border-[#0E1013]'
@@ -456,9 +442,9 @@ export function PayslipCalculator({
 
                 {/* Proportional meter relative to 250 kWh household benchmark */}
                 <div className="mt-4">
-                  <div className="h-3.5 w-full overflow-hidden border border-[#0E1013]/20 bg-[#F4F0E8]">
+                  <div className="h-3.5 w-full overflow-hidden rounded-full border border-[#0E1013]/20 bg-[#F4F0E8]">
                     <span
-                      className={`block h-full bg-[#8C2D19] ${
+                      className={`block h-full rounded-full bg-[#8C2D19] ${
                         dragging || isLite ? 'ink-bar-instant' : 'ink-bar-smooth'
                       }`}
                       style={{ width: `${Math.min(100, (kplcKwh / 250) * 100)}%` }}
@@ -477,8 +463,8 @@ export function PayslipCalculator({
                     return (
                       <div
                         key={kwh}
-                        className={`grid grid-cols-[1fr_auto] items-center gap-3 px-2 py-2.5 ${
-                          matched ? 'bg-[#F8EFEC]' : ''
+                        className={`grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-2.5 ${
+                          matched ? 'rounded-xl bg-[#F8EFEC]' : ''
                         }`}
                       >
                         <dt className={matched ? 'font-semibold text-[#8C2D19]' : 'text-[#3E434C]'}>
@@ -502,11 +488,6 @@ export function PayslipCalculator({
             </div>
           )}
         </m.div>
-
-        {/* 1-Line Pump Fuel note below tabs (zero unverified rates) */}
-        <p className="font-mono-tech mt-4 border-t border-[#DCD5C9] pt-3 text-[11.5px] text-[#5C626E]">
-          {copy.moneyPumpNote}
-        </p>
       </div>
     </section>
   );

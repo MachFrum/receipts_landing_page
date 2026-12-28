@@ -16,7 +16,6 @@ import {
   detectComposerMode,
   getReceiptDeepLink,
 } from '../utils/civicMath';
-import { playPaperRustle } from '../utils/deskAudio';
 import {
   canSharePngFile,
   renderReceiptBroadsidePng,
@@ -27,7 +26,6 @@ interface TearOffLightboxProps {
   onClose: () => void;
   copy: UiCopy;
   lang: UiLang;
-  soundEnabled: boolean;
   isLite: boolean;
 }
 
@@ -36,7 +34,6 @@ export function TearOffLightbox({
   onClose,
   copy,
   lang,
-  soundEnabled,
   isLite,
 }: TearOffLightboxProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -64,7 +61,6 @@ export function TearOffLightbox({
       setCopiedLink(false);
       if (!dlg.open) {
         dlg.showModal();
-        if (soundEnabled) playPaperRustle();
       }
       if (!pushedHistoryRef.current && typeof window !== 'undefined') {
         window.history.pushState({ krDialog: 'lightbox' }, '');
@@ -74,7 +70,7 @@ export function TearOffLightbox({
       dlg.close();
       pushedHistoryRef.current = false;
     }
-  }, [specimen, soundEnabled]);
+  }, [specimen]);
 
   useEffect(() => {
     if (!specimen) return;
@@ -232,7 +228,7 @@ export function TearOffLightbox({
               type="button"
               onClick={handleDismiss}
               aria-label={copy.closeLabel}
-              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -240,7 +236,7 @@ export function TearOffLightbox({
 
           {/* PNG Preview Well */}
           <div className="border-b border-[#DCD5C9] bg-[#ECE6DA] p-4 sm:p-5">
-            <div className="paper-sheet mx-auto flex aspect-[4/5] w-full max-w-[360px] items-center justify-center overflow-hidden bg-[#FBF9F5]">
+            <div className="paper-sheet mx-auto flex aspect-[4/5] w-full max-w-[360px] items-center justify-center overflow-hidden rounded-2xl bg-[#FBF9F5]">
               {rendering && (
                 <div className="font-mono-tech px-4 text-center text-[12px] text-[#5C626E]">
                   {lang === 'sw'
@@ -272,7 +268,7 @@ export function TearOffLightbox({
                   onClick={() => setShareMenuOpen((o) => !o)}
                   aria-expanded={shareMenuOpen}
                   aria-haspopup="menu"
-                  className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[2px] bg-[#8C2D19] px-4 text-[12px] font-semibold text-[#FDFBF7] hover:bg-[#641E10]"
+                  className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#8C2D19] px-5 text-[12px] font-semibold text-[#FDFBF7] hover:bg-[#641E10]"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.shareReceiptBtn.replace(' ▾', '')}</span>
@@ -282,7 +278,7 @@ export function TearOffLightbox({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] rounded-[2px] border border-[#0E1013] bg-[#FFFFFF] py-1"
+                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] overflow-hidden rounded-2xl border border-[#0E1013] bg-[#FFFFFF] py-1"
                   >
                     {specimen.canShare ? (
                       <a
@@ -352,13 +348,13 @@ export function TearOffLightbox({
                 <a
                   href={pngState.dataUrl}
                   download={`kenya-receipt-${specimen.id}.png`}
-                  className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#0E1013] bg-[#FFFFFF] px-3.5 text-[12px] font-semibold text-[#0E1013] hover:bg-[#F4F0E8]"
+                  className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[12px] font-semibold text-[#0E1013] hover:bg-[#F4F0E8]"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.downloadPng}</span>
                 </a>
               ) : (
-                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-[#DCD5C9] bg-[#F4F0E8] px-3.5 text-[12px] text-[#5C626E]">
+                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DCD5C9] bg-[#F4F0E8] px-4 text-[12px] text-[#5C626E]">
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.downloadPng}</span>
                 </span>
@@ -367,7 +363,7 @@ export function TearOffLightbox({
               <button
                 type="button"
                 onClick={handleCopyCitation}
-                className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[2px] border border-[#DCD5C9] bg-[#FFFFFF] px-3.5 text-[12px] font-medium text-[#0E1013] hover:border-[#0E1013]"
+                className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-4 text-[12px] font-medium text-[#0E1013] hover:border-[#0E1013]"
               >
                 {copiedCitation ? (
                   <>
@@ -491,7 +487,7 @@ export function ScanLoupeDialog({
               type="button"
               onClick={handleDismiss}
               aria-label={copy.closeLabel}
-              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-[#2C313A] bg-[#171A20] text-[#F4F0E8] hover:border-[#F4F0E8]"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#2C313A] bg-[#171A20] text-[#F4F0E8] hover:border-[#F4F0E8]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -515,7 +511,7 @@ export function ScanLoupeDialog({
             className="flex-1 overflow-auto bg-[#171A20] p-4 sm:p-8"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            <div className="relative mx-auto w-[max(920px,100%)] border border-[#2C313A] bg-[#FFFFFF]">
+            <div className="relative mx-auto w-[max(920px,100%)] overflow-hidden rounded-2xl border border-[#2C313A] bg-[#FFFFFF]">
               <img
                 src={specimen.proofCropUrl}
                 alt={specimen.proofCropAlt}
@@ -617,7 +613,7 @@ export function MobileClaimDeskDialog({
             type="button"
             onClick={onClose}
             aria-label={copy.closeLabel}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013]"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -634,7 +630,7 @@ export function MobileClaimDeskDialog({
             </span>
           </div>
 
-          <div className="ink-underline-sweep border border-[#0E1013] bg-[#FFFFFF]">
+          <div className="overflow-hidden rounded-2xl border border-[#0E1013] bg-[#FFFFFF] transition-colors focus-within:border-[#8C2D19]">
             <textarea
               ref={textareaRef}
               rows={3}
@@ -663,7 +659,7 @@ export function MobileClaimDeskDialog({
                   setQuery('');
                   onClose();
                 }}
-                className="font-mono-tech min-h-[36px] cursor-pointer rounded-[2px] border border-[#DCD5C9] bg-[#FFFFFF] px-2.5 text-[11px] text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013] disabled:opacity-50"
+                className="font-mono-tech min-h-[36px] cursor-pointer rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-3 text-[11px] text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013] disabled:opacity-50"
               >
                 {starter.label}
               </button>
@@ -673,7 +669,7 @@ export function MobileClaimDeskDialog({
           <button
             type="submit"
             disabled={disabled || !query.trim()}
-            className="font-mono-tech mt-4 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[2px] bg-[#8C2D19] px-4 text-[13px] font-semibold text-[#FDFBF7] hover:bg-[#641E10] disabled:cursor-not-allowed disabled:opacity-50"
+            className="font-mono-tech mt-4 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-[#8C2D19] px-5 text-[13px] font-semibold text-[#FDFBF7] hover:bg-[#641E10] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copy.composerCta}
           </button>

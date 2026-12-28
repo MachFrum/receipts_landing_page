@@ -1,13 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
-import { CLOSING_EXAMPLES, COVERAGE_FALLBACK } from '../data/realLandingData';
+import { CLOSING_EXAMPLES } from '../data/realLandingData';
 import { WaxSealMark } from './BroadsideMarks';
 
 interface ClosingColophonProps {
   copy: UiCopy;
   lang: UiLang;
-  onToggleLang: () => void;
   onSubmitQuery: (query: string) => void;
   onJumpToSection: (sectionId: string) => void;
   onDialogStateChange: (open: boolean) => void;
@@ -17,7 +16,6 @@ interface ClosingColophonProps {
 export function ClosingColophon({
   copy,
   lang,
-  onToggleLang,
   onSubmitQuery,
   onJumpToSection,
   onDialogStateChange,
@@ -75,7 +73,7 @@ export function ClosingColophon({
     <footer className="w-full bg-[#0E1013] pt-16 pb-[calc(88px+env(safe-area-inset-bottom))] text-[#F4F0E8] md:pb-12">
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         {/* Closing Live Claim Press */}
-        <div className="border border-[#2C313A] bg-[#171A20] p-6 sm:p-8">
+        <div className="rounded-3xl border border-[#2C313A] bg-[#171A20] p-6 sm:p-8">
           <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA8C7]">
             {copy.closingEyebrow}
           </p>
@@ -96,11 +94,11 @@ export function ClosingColophon({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={copy.closingPlaceholder}
-              className="font-body min-h-[48px] flex-1 border border-[#2C313A] bg-[#0E1013] px-4 text-[1rem] text-[#F4F0E8] placeholder:text-[#A6ACB8]/70 focus:border-[#8C2D19] focus:outline-none"
+              className="font-body min-h-[48px] flex-1 rounded-full border border-[#2C313A] bg-[#0E1013] px-5 text-[1rem] text-[#F4F0E8] placeholder:text-[#A6ACB8]/70 focus:border-[#8C2D19] focus:outline-none"
             />
             <button
               type="submit"
-              className="font-mono-tech min-h-[48px] shrink-0 cursor-pointer bg-[#8C2D19] px-6 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#A6361E]"
+              className="font-mono-tech min-h-[48px] shrink-0 cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#A6361E]"
             >
               {copy.composerCta}
             </button>
@@ -152,13 +150,6 @@ export function ClosingColophon({
             >
               {copy.closingLinks.privacy}
             </button>
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="min-h-[36px] cursor-pointer uppercase hover:text-[#F4F0E8]"
-            >
-              {lang === 'en' ? 'EN / SW → SW' : 'SW / EN → EN'}
-            </button>
           </nav>
 
           <div className="flex items-center gap-2 text-[#F4F0E8]">
@@ -168,7 +159,7 @@ export function ClosingColophon({
         </div>
 
         {/* Oversized Forensic Colophon with 260ms #8C2D19 corner crop marks */}
-        <div ref={markRef} className="relative mt-8 overflow-hidden py-6 sm:py-10">
+        <div ref={markRef} className="relative mt-8 overflow-hidden pt-6 pb-3 sm:pt-8 sm:pb-4">
           {marksVisible && (
             <>
               <svg
@@ -234,11 +225,6 @@ export function ClosingColophon({
             KENYA RECEIPTS
           </p>
         </div>
-
-        <p className="font-mono-tech mt-2 text-center text-[10.5px] uppercase tracking-[0.08em] text-[#A6ACB8]">
-          [#PAGE=1 · {COVERAGE_FALLBACK.total_pages.toLocaleString('en-KE')}+ PAGES · ZERO SOCIAL
-          MEDIA AS A SOURCE]
-        </p>
       </div>
 
       {/* Native archival <dialog> for Methods & Corrections / Privacy (DPA 2019) */}
@@ -260,7 +246,7 @@ export function ClosingColophon({
                 type="button"
                 onClick={() => setInfoModal(null)}
                 aria-label={copy.closeLabel}
-                className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
+                className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -270,7 +256,7 @@ export function ClosingColophon({
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="font-mono-tech mt-5 min-h-[44px] cursor-pointer bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7]"
+                className="font-mono-tech mt-5 min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[11.5px] font-semibold text-[#FDFBF7]"
               >
                 {copy.closeLabel}
               </button>
