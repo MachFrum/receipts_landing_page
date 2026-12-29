@@ -10,10 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import type { UiCopy, UiLang } from '../data/i18nCopy';
-import { HERO_STARTERS, type RealHeroSpecimen } from '../data/realLandingData';
+import { COMPOSER_PLACEHOLDERS, type RealHeroSpecimen } from '../data/realLandingData';
 import {
   buildCitationText,
-  detectComposerMode,
   getReceiptDeepLink,
 } from '../utils/civicMath';
 import {
@@ -567,6 +566,10 @@ export function MobileClaimDeskDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
+
+  const placeholders = COMPOSER_PLACEHOLDERS[lang];
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -579,13 +582,24 @@ export function MobileClaimDeskDialog({
     }
   }, [open]);
 
-  const mode = detectComposerMode(query);
+  useEffect(() => {
+    if (!open || focused || query.trim().length > 0) return;
+    const id = window.setInterval(() => {
+      setPlaceholderIdx((i) => (i + 1) % placeholders.length);
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, [open, focused, query, placeholders.length]);
+
   const disabled = checksRemaining <= 0;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
-    if (!trimmed || disabled) return;
+    if (!trimmed) {
+      textareaRef.current?.focus();
+      return;
+    }
+    if (disabled) return;
     onSubmitQuery(trimmed);
     setQuery('');
     onClose();
@@ -602,79 +616,67 @@ export function MobileClaimDeskDialog({
         if (e.target === dialogRef.current) onClose();
       }}
       aria-label={copy.mobileDeskTitle}
-      className="archival-dialog dialog-top-rule w-[min(94vw,460px)]"
+      className="archival-dialog w-[min(94vw,460px)] !border-0 !bg-transparent !shadow-none"
     >
-      <div className="flex flex-col bg-[#FAF6EE]">
-        <div className="flex items-center justify-between gap-2 border-b border-[#DCD5C9] px-4 py-3">
-          <p className="font-mono-tech text-[11px] font-semibold tracking-[0.06em] uppercase text-[#0E1013]">
-            {copy.mobileDeskTitle}
-          </p>
+      <form
+        onSubmit={handleSubmit}
+        className="paper-chamber relative overflow-hidden rounded-3xl p-5 transition-colors focus-within:border-[#8C2D19]"
+      >
+        <div className="relative z-10 flex items-center justify-between gap-2 pb-2">
+          <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+            {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
+          </span>
           <button
             type="button"
             onClick={onClose}
             aria-label={copy.closeLabel}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] transition-colors hover:border-[#0E1013]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8C2D19]">
-              <span aria-hidden="true">§</span>
-              <span>{mode}</span>
-            </span>
-            <span className="font-mono-tech text-[11px] text-[#5C626E]">
-              {copy.composerChecksLeft(checksRemaining)}
-            </span>
-          </div>
+        <label htmlFor="mobile-claim-input" className="sr-only">
+          {copy.mobileDeskTitle}
+        </label>
+        <textarea
+          ref={textareaRef}
+          id="mobile-claim-input"
+          rows={3}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              handleSubmit(e);
+            }
+          }}
+          disabled={disabled}
+          placeholder={placeholders[placeholderIdx]}
+          className="font-body relative z-10 w-full resize-none border-t border-b border-[#DCD5C9] bg-transparent py-2.5 text-[16px] leading-[1.45] text-[#0E1013] placeholder:text-[#5C626E]/80 focus:outline-none disabled:opacity-60"
+        />
 
-          <div className="overflow-hidden rounded-2xl border border-[#0E1013] bg-[#FFFFFF] transition-colors focus-within:border-[#8C2D19]">
-            <textarea
-              ref={textareaRef}
-              rows={3}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              disabled={disabled}
-              placeholder={copy.closingPlaceholder}
-              className="font-body block w-full resize-none bg-transparent px-3.5 py-3 text-[16px] leading-snug text-[#0E1013] placeholder:text-[#5C626E] focus:outline-none disabled:opacity-60"
-            />
-          </div>
-
-          {disabled && (
-            <p className="font-mono-tech mt-2 text-[11px] text-[#8C2D19]">
-              {copy.composerLimitNote}
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {HERO_STARTERS[lang].map((starter) => (
-              <button
-                key={starter.query}
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  onSubmitQuery(starter.query);
-                  setQuery('');
-                  onClose();
-                }}
-                className="font-mono-tech min-h-[36px] cursor-pointer rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-3 text-[11px] text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013] disabled:opacity-50"
-              >
-                {starter.label}
-              </button>
-            ))}
-          </div>
-
+        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[#5C626E]">
+            {copy.composerChecksLeft(checksRemaining)} · {copy.composerNoLogin}
+          </p>
           <button
             type="submit"
-            disabled={disabled || !query.trim()}
-            className="font-mono-tech mt-4 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-full bg-[#8C2D19] px-5 text-[13px] font-semibold text-[#FDFBF7] hover:bg-[#641E10] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={disabled}
+            className="font-mono-tech inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full bg-[#8C2D19] px-5 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copy.composerCta}
           </button>
-        </form>
-      </div>
+        </div>
+
+        {disabled && (
+          <p className="font-mono-tech mt-2.5 text-[11px] text-[#5C626E]">
+            {copy.composerLimitNote}
+          </p>
+        )}
+      </form>
     </dialog>
   );
 }

@@ -1,13 +1,10 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import type { UiCopy, UiLang } from '../data/i18nCopy';
-import { CLOSING_EXAMPLES } from '../data/realLandingData';
+import type { UiCopy } from '../data/i18nCopy';
 import { WaxSealMark } from './BroadsideMarks';
 
 interface ClosingColophonProps {
   copy: UiCopy;
-  lang: UiLang;
-  onSubmitQuery: (query: string) => void;
   onJumpToSection: (sectionId: string) => void;
   onDialogStateChange: (open: boolean) => void;
   isLite: boolean;
@@ -15,14 +12,11 @@ interface ClosingColophonProps {
 
 export function ClosingColophon({
   copy,
-  lang,
-  onSubmitQuery,
   onJumpToSection,
   onDialogStateChange,
   isLite,
 }: ClosingColophonProps) {
-  const [input, setInput] = useState('');
-  const [infoModal, setInfoModal] = useState<'methods' | 'privacy' | null>(null);
+  const [infoModal, setInfoModal] = useState<'counties' | 'methods' | 'privacy' | null>(null);
   const [marksVisible, setMarksVisible] = useState(isLite);
   const markRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -61,77 +55,34 @@ export function ClosingColophon({
     }
   }, [infoModal, onDialogStateChange]);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = input.trim();
-    if (!trimmed) return;
-    onSubmitQuery(trimmed);
-    setInput('');
+  const modalTitle =
+    infoModal === 'counties'
+      ? copy.countiesTitle
+      : infoModal === 'methods'
+        ? copy.methodsTitle
+        : copy.privacyTitle;
+
+  const modalBody =
+    infoModal === 'counties'
+      ? copy.countiesBody
+      : infoModal === 'methods'
+        ? copy.methodsBody
+        : copy.privacyBody;
+
+  const handleSeeComparisons = () => {
+    setInfoModal(null);
+    onJumpToSection('county-atlas');
   };
 
   return (
-    <footer className="w-full bg-[#0E1013] pt-16 pb-[calc(88px+env(safe-area-inset-bottom))] text-[#F4F0E8] md:pb-12">
+    <footer className="w-full bg-[#0E1013] pt-10 pb-[calc(88px+env(safe-area-inset-bottom))] text-[#F4F0E8] md:pb-12">
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
-        {/* Closing Live Claim Press */}
-        <div className="rounded-3xl border border-[#2C313A] bg-[#171A20] p-6 sm:p-8">
-          <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#9AA8C7]">
-            {copy.closingEyebrow}
-          </p>
-          <h2 className="font-display mt-2 text-[1.75rem] leading-[1.1] font-bold text-[#F4F0E8] sm:text-[2.25rem]">
-            {copy.closingHeading}
-          </h2>
-
-          <form
-            onSubmit={handleSubmit}
-            className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-stretch"
-          >
-            <label htmlFor="closing-claim-input" className="sr-only">
-              {copy.closingPlaceholder}
-            </label>
-            <input
-              id="closing-claim-input"
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={copy.closingPlaceholder}
-              className="font-body min-h-[48px] flex-1 rounded-full border border-[#2C313A] bg-[#0E1013] px-5 text-[1rem] text-[#F4F0E8] placeholder:text-[#A6ACB8]/70 focus:border-[#8C2D19] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="font-mono-tech min-h-[48px] shrink-0 cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[12px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#A6361E]"
-            >
-              {copy.composerCta}
-            </button>
-          </form>
-
-          {/* 3 distinct example links (different from Section 1 starters) */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-            {CLOSING_EXAMPLES[lang].map((ex) => (
-              <button
-                key={ex.label}
-                type="button"
-                onClick={() => onSubmitQuery(ex.query)}
-                className="font-mono-tech cursor-pointer text-[11.5px] text-[#A6ACB8] underline decoration-[#2C313A] underline-offset-4 transition-colors hover:text-[#F4F0E8] hover:decoration-[#8C2D19]"
-              >
-                {ex.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Legal / Methods Row — zero dead clicks */}
-        <div className="font-mono-tech mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-b border-[#2C313A] py-4 text-[11.5px] text-[#A6ACB8]">
+        <div className="font-mono-tech flex flex-wrap items-center justify-between gap-4 border-t border-b border-[#2C313A] py-4 text-[11.5px] text-[#A6ACB8]">
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <button
               type="button"
-              onClick={() => onJumpToSection('registries')}
-              className="min-h-[36px] cursor-pointer hover:text-[#F4F0E8]"
-            >
-              {copy.closingLinks.sources}
-            </button>
-            <button
-              type="button"
-              onClick={() => onJumpToSection('county-atlas')}
+              onClick={() => setInfoModal('counties')}
               className="min-h-[36px] cursor-pointer hover:text-[#F4F0E8]"
             >
               {copy.closingLinks.counties}
@@ -227,7 +178,7 @@ export function ClosingColophon({
         </div>
       </div>
 
-      {/* Native archival <dialog> for Methods & Corrections / Privacy (DPA 2019) */}
+      {/* Native archival <dialog> for 47 Counties / Methods & Corrections / Privacy (DPA 2019) */}
       <dialog
         ref={dialogRef}
         onClose={() => setInfoModal(null)}
@@ -240,7 +191,7 @@ export function ClosingColophon({
           <div>
             <div className="flex items-center justify-between gap-3 border-b border-[#0E1013] bg-[#FAF6EE] px-5 py-3.5">
               <h3 className="font-display text-[1.2rem] font-bold text-[#0E1013]">
-                {infoModal === 'methods' ? copy.methodsTitle : copy.privacyTitle}
+                {modalTitle}
               </h3>
               <button
                 type="button"
@@ -252,14 +203,29 @@ export function ClosingColophon({
               </button>
             </div>
             <div className="p-5 text-[0.98rem] leading-[1.6] text-[#3E434C]">
-              <p>{infoModal === 'methods' ? copy.methodsBody : copy.privacyBody}</p>
-              <button
-                type="button"
-                onClick={() => setInfoModal(null)}
-                className="font-mono-tech mt-5 min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[11.5px] font-semibold text-[#FDFBF7]"
-              >
-                {copy.closeLabel}
-              </button>
+              <p>{modalBody}</p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {infoModal === 'counties' && (
+                  <button
+                    type="button"
+                    onClick={handleSeeComparisons}
+                    className="font-mono-tech min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[11.5px] font-semibold text-[#FDFBF7]"
+                  >
+                    {copy.countiesSeeComparisons}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInfoModal(null)}
+                  className={
+                    infoModal === 'counties'
+                      ? 'font-mono-tech min-h-[44px] cursor-pointer rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-5 text-[11.5px] font-semibold text-[#0E1013] hover:border-[#0E1013]'
+                      : 'font-mono-tech min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[11.5px] font-semibold text-[#FDFBF7]'
+                  }
+                >
+                  {copy.closeLabel}
+                </button>
+              </div>
             </div>
           </div>
         )}

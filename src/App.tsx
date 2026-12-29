@@ -245,14 +245,6 @@ export function App() {
     [checksRemaining, copy, decrementCheck, grossSalaryKes, lang, scrollToSection],
   );
 
-  const handleJumpToRegistry = useCallback(
-    (registryId: string) => {
-      setActiveRegistryId(registryId);
-      scrollToSection('registries');
-    },
-    [scrollToSection],
-  );
-
   const handleMobileAskClick = () => {
     if (window.scrollY < 420 && inlineInputRef.current) {
       inlineInputRef.current.focus();
@@ -371,7 +363,6 @@ export function App() {
             <ManifestoStrip
               copy={copy}
               isLite={isLite}
-              onJumpToRegistry={handleJumpToRegistry}
             />
 
             <CountyFiscalAtlas
@@ -418,8 +409,6 @@ export function App() {
 
             <ClosingColophon
               copy={copy}
-              lang={lang}
-              onSubmitQuery={handleRouteQuery}
               onJumpToSection={scrollToSection}
               onDialogStateChange={setColophonDialogOpen}
               isLite={isLite}

@@ -139,11 +139,11 @@ export function PayslipCalculator({
             </p>
           </div>
 
-          {/* 2 Live Pill Tabs */}
+          {/* 2 Standalone Rounded Pill Tabs */}
           <div
             role="tablist"
             aria-label="Everyday Kenyan money calculators"
-            className="inline-flex flex-wrap gap-1 rounded-full border border-[#0E1013] bg-[#FFFFFF] p-1"
+            className="flex flex-wrap items-center gap-2 lg:self-end"
           >
             {(['payslip', 'kplc'] as const).map((tabId) => {
               const isSelected = activeTab === tabId;
@@ -154,15 +154,15 @@ export function PayslipCalculator({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => onChangeTab(tabId)}
-                  className={`font-mono-tech relative flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[12px] whitespace-nowrap transition-colors ${
+                  className={`font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border px-4 text-[12px] whitespace-nowrap transition-colors ${
                     isSelected
-                      ? 'bg-[#0E1013] font-semibold text-[#FDFBF7]'
-                      : 'text-[#3E434C] hover:text-[#0E1013]'
+                      ? 'border-[#0E1013] bg-[#0E1013] font-semibold text-[#FDFBF7]'
+                      : 'border-[#DCD5C9] bg-[#FFFFFF] text-[#3E434C] hover:border-[#0E1013] hover:text-[#0E1013]'
                   }`}
                 >
                   <span>{tabId === 'payslip' ? copy.moneyTabPayslip : copy.moneyTabKplc}</span>
                   <span
-                    className={`text-[10.5px] ${
+                    className={`text-[10.5px] tabular-nums ${
                       isSelected ? 'text-[#E3D2B6]' : 'text-[#5C626E]'
                     }`}
                   >

@@ -346,8 +346,7 @@ export function HeroProofStage({
 
               <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[#5C626E]">
-                  {copy.composerFooterLeft} · {copy.composerChecksLeft(checksRemaining)} ·{' '}
-                  {copy.composerNoLogin}
+                  {copy.composerChecksLeft(checksRemaining)} · {copy.composerNoLogin}
                 </p>
                 <button
                   type="submit"

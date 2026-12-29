@@ -141,6 +141,9 @@ export interface UiCopy {
     methods: string;
     privacy: string;
   };
+  countiesTitle: string;
+  countiesBody: string;
+  countiesSeeComparisons: string;
   methodsTitle: string;
   methodsBody: string;
   privacyTitle: string;
@@ -342,6 +345,10 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       methods: 'Methods & Corrections',
       privacy: 'Privacy (DPA 2019)',
     },
+    countiesTitle: 'What “47 Counties” covers',
+    countiesBody:
+      'Every devolved Kenyan county is tracked against the Office of the Auditor-General (OAG) FY 2022/23 Combined Summary Report on own-source revenue: 4 counties exceeded their target (#page=19), 42 fell short (#page=20–21), and 1 (Isiolo) did not submit financial statements (#page=17) — never filled with zeros. Aggregate budgeted revenue was KES 64.23B vs. KES 45.41B collected (29% shortfall).',
+    countiesSeeComparisons: 'See comparisons →',
     methodsTitle: 'Methods & Corrections Policy',
     methodsBody:
       'Every receipt anchors strictly to printed .go.ke PDFs (OAG, CoB, National Treasury, Kenya Gazette, Parliament Hansard). Claims naming living politicians are never auto-published. Contradicted uses a stricter evidentiary bar and fails toward Missing Context or Not in the Record when fiscal years or notices are absent.',
@@ -541,6 +548,10 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
       methods: 'Mbinu & Marekebisho',
       privacy: 'Faragha (DPA 2019)',
     },
+    countiesTitle: 'Maana ya “Kaunti 47”',
+    countiesBody:
+      'Kila kaunti ya Kenya inafuatiliwa kupitia ripoti ya Ofisi ya Mkaguzi Mkuu (OAG) FY 2022/23 kuhusu mapato ya ndani: kaunti 4 zilivuka lengo (#page=19), 42 zilikuwa na upungufu (#page=20–21), na 1 (Isiolo) haikuwasilisha taarifa za fedha (#page=17) — bila kujazwa sufuri. Jumla ya bajeti ilikuwa KES 64.23B dhidi ya KES 45.41B zilizokusanywa (upungufu wa 29%).',
+    countiesSeeComparisons: 'Tazama ulinganisho →',
     methodsTitle: 'Sera ya Mbinu na Marekebisho',
     methodsBody:
       'Kila risiti inarejelea PDF rasmi za .go.ke (OAG, CoB, Hazina ya Kitaifa, Gazeti la Kenya, Hansard). Madai yanayotaja wanasiasa binafsi hayachapishwi otomatiki. Hukumu ya Imepingwa hutumia kigezo kikali zaidi.',
