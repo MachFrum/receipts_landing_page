@@ -155,6 +155,19 @@ export function CountyFiscalAtlas({
     return counts;
   }, []);
 
+  const rankByCode = useMemo(() => {
+    const audited = COUNTY_FISCAL_RECORDS.filter(
+      (r) => r.oagStatus !== 'not_submitted' && r.collectionPct !== null,
+    ).sort(
+      (a, b) =>
+        (b.collectionPct ?? 0) - (a.collectionPct ?? 0) ||
+        (b.actualOsrKes ?? 0) - (a.actualOsrKes ?? 0),
+    );
+    const ranks = new Map<string, number>();
+    audited.forEach((r, idx) => ranks.set(r.code, idx + 1));
+    return ranks;
+  }, []);
+
   // Track frame size for edge-clamped floating county popover
   useEffect(() => {
     const el = mapFrameRef.current;
@@ -969,24 +982,27 @@ export function CountyFiscalAtlas({
                 <div className="relative z-10">
                   {/* Color-keyed pair names matching the 3D/2D map */}
                   <div className="grid grid-cols-2 gap-4 pr-10">
-                    <div className="min-w-0">
-                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45] dark:text-[#B4A994]">
-                        <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#8C2D19]" aria-hidden="true" />
-                        <span>County {countyA.code}</span>
-                      </p>
-                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[var(--ink-primary)] sm:text-[1.55rem]">
-                        {countyA.name}
-                      </h3>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45] dark:text-[#B4A994]">
-                        <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0A6C74]" aria-hidden="true" />
-                        <span>County {countyB.code}</span>
-                      </p>
-                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[var(--ink-primary)] sm:text-[1.55rem]">
-                        {countyB.name}
-                      </h3>
-                    </div>
+                    {([countyA, countyB] as const).map((c, idx) => {
+                      const rank = rankByCode.get(c.code);
+                      return (
+                        <div key={c.code} className="min-w-0">
+                          <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45] dark:text-[#B4A994]">
+                            <span
+                              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: idx === 0 ? '#8C2D19' : '#0A6C74' }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {lang === 'sw' ? 'Kaunti' : 'County'} {c.code}
+                              {rank ? ` · #${rank}/${COUNTY_OAG_SUMMARY.auditedCounties}` : ' · —'}
+                            </span>
+                          </p>
+                          <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[var(--ink-primary)] sm:text-[1.55rem]">
+                            {c.name}
+                          </h3>
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Highlighted delta banner */}
@@ -1050,18 +1066,70 @@ export function CountyFiscalAtlas({
 
                     <div className="py-2.5">
                       <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
+                        {lang === 'sw' ? 'Ziada / upungufu (KES)' : 'Surplus / shortfall'}
+                      </p>
+                      <div className="grid grid-cols-2 gap-4">
+                        {[countyA, countyB].map((c) => {
+                          if (c.varianceKes === null) {
+                            return (
+                              <span key={c.code} className="text-[#6B5A45] dark:text-[#B4A994]">
+                                —
+                              </span>
+                            );
+                          }
+                          const isSurplus = c.varianceKes > 0;
+                          const tone = isSurplus
+                            ? isDark
+                              ? '#6DB884'
+                              : '#1F6B45'
+                            : isDark
+                              ? '#E07A68'
+                              : '#8C2D19';
+                          return (
+                            <span
+                              key={c.code}
+                              className="text-[12.5px] font-bold whitespace-nowrap"
+                              style={{ color: tone }}
+                            >
+                              {isSurplus ? `+${formatKesCompact(c.varianceKes)}` : formatKesCompact(c.varianceKes)}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="py-2.5">
+                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
                         {copy.atlasShortfallPct}
                       </p>
                       <div className="grid grid-cols-2 gap-4">
-                        {[countyA, countyB].map((c) => (
-                          <span
-                            key={c.code}
-                            className="text-[13px] font-bold whitespace-nowrap"
-                            style={{ color: getRateInk(c, isDark) }}
-                          >
-                            {c.collectionPct !== null ? `${c.collectionPct.toFixed(1)}%` : '—'}
-                          </span>
-                        ))}
+                        {[countyA, countyB].map((c) => {
+                          if (c.collectionPct === null) {
+                            return (
+                              <span key={c.code} className="text-[#6B5A45] dark:text-[#B4A994]">
+                                —
+                              </span>
+                            );
+                          }
+                          const deltaPct = c.collectionPct - 100;
+                          const deltaStr = `${deltaPct > 0 ? '+' : '−'}${Math.abs(deltaPct).toFixed(1)}%`;
+                          return (
+                            <span
+                              key={c.code}
+                              className="inline-flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"
+                            >
+                              <span
+                                className="text-[13px] font-bold"
+                                style={{ color: getRateInk(c, isDark) }}
+                              >
+                                {c.collectionPct.toFixed(1)}%
+                              </span>
+                              <span className="text-[10.5px] font-medium text-[#6B5A45] dark:text-[#B4A994]">
+                                ({deltaStr})
+                              </span>
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -1078,6 +1146,23 @@ export function CountyFiscalAtlas({
                       </div>
                     </div>
                   </div>
+
+                  {/* Conditional audit footnotes (only shown for Isiolo, Kirinyaga, or Vihiga) */}
+                  {[countyA, countyB].some((c) => c.auditNote || c.oagPrintedNote) && (
+                    <div className="mt-2.5 space-y-1 border-t border-[#C8B38C]/55 dark:border-[#C4AA7A]/20 pt-2.5">
+                      {[countyA, countyB]
+                        .filter((c) => c.auditNote || c.oagPrintedNote)
+                        .map((c) => (
+                          <p
+                            key={c.code}
+                            className="font-mono-tech text-[10px] leading-[1.45] text-[#5B4B37] dark:text-[#C4B79C]"
+                          >
+                            <span className="font-semibold text-[var(--ink-primary)]">{c.name}:</span>{' '}
+                            {c.auditNote ?? c.oagPrintedNote}
+                          </p>
+                        ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

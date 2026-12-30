@@ -18,6 +18,7 @@ import {
 } from '../data/realLandingData';
 import { VERDICT_HEX } from '../utils/civicMath';
 import { VerdictStamp } from './BroadsideMarks';
+import { HeroEvidenceDoodle } from './HeroEvidenceDoodle';
 
 interface HeroProofStageProps {
   copy: UiCopy;
@@ -313,19 +314,25 @@ export function HeroProofStage({
         {/* Single-Focus Vertical Broadside Stack (matches mobile flow on desktop) */}
         <div className="flex flex-col gap-10 sm:gap-12">
           {/* Band 1: Centered Masthead & Forensic Light-Table Claim Desk */}
-          <div className="mx-auto w-full max-w-3xl text-center">
-            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--verdict-contradicted-ink)]">
-              {copy.heroEyebrow}
-            </p>
-            <h1
-              id="hero-heading"
-              className="font-display hero-headline-v3 mx-auto mt-2.5 font-bold text-[var(--ink-primary)]"
-            >
-              {copy.heroH1}
-            </h1>
-            <p className="font-body mx-auto mt-3.5 max-w-[58ch] text-[1.05rem] leading-[1.52] text-[var(--ink-secondary)] sm:text-[1.1rem]">
-              {copy.heroSubhead}
-            </p>
+          <div className="mx-auto w-full max-w-[940px] text-center">
+            <div className="mx-auto max-w-3xl">
+              <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--verdict-contradicted-ink)]">
+                {copy.heroEyebrow}
+              </p>
+              <h1
+                id="hero-heading"
+                className="font-display hero-headline-v3 mx-auto mt-2.5 font-bold text-[var(--ink-primary)]"
+              >
+                {copy.heroH1}
+              </h1>
+              <p className="font-body mx-auto mt-3.5 max-w-[58ch] text-[1.05rem] leading-[1.52] text-[var(--ink-secondary)] sm:text-[1.1rem]">
+                {copy.heroSubhead}
+              </p>
+            </div>
+
+            <HeroEvidenceDoodle lang={lang} isLite={isLite} isDark={isDark} />
+
+            <div className="mx-auto w-full max-w-3xl">
 
             {/* Forensic Light-Table Claim Desk */}
             <form
@@ -389,6 +396,7 @@ export function HeroProofStage({
                 {copy.composerLimitNote}
               </p>
             )}
+            </div>
           </div>
 
           {/* Band 2: Full-Width Stretched 3-Card Scan-Backed Engraved Folio Stack */}

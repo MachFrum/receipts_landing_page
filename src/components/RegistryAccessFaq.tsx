@@ -13,6 +13,9 @@ import {
   type WaitlistSubmission,
 } from '../utils/waitlistStore';
 
+/** Set VITE_SHOW_ACCESS_TIERS=false in .env to hide the Access Tiers & waitlist block. */
+export const SHOW_ACCESS_TIERS = import.meta.env.VITE_SHOW_ACCESS_TIERS !== 'false';
+
 interface RegistryAccessFaqProps {
   copy: UiCopy;
   lang: UiLang;
@@ -231,7 +234,8 @@ export function RegistryAccessFaq({
           </div>
         </div>
 
-        {/* Block B: Razor-lean 3-Tier Access Ledger & Waitlist */}
+        {/* Block B: Razor-lean 3-Tier Access Ledger & Waitlist (toggled by VITE_SHOW_ACCESS_TIERS) */}
+        {SHOW_ACCESS_TIERS && (
         <div className="mt-16 border-t border-[#4A3823]/30 dark:border-[#2C313A] pt-12">
           <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--verdict-contradicted-ink)]">
             {copy.tiersEyebrow}
@@ -394,6 +398,7 @@ export function RegistryAccessFaq({
             )}
           </form>
         </div>
+        )}
 
         {/* Block C: Founder's Note + 2x3 Native <details> FAQ */}
         <div className="mt-16 border-t border-[#4A3823]/30 dark:border-[#2C313A] pt-12">
