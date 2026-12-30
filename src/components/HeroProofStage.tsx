@@ -13,6 +13,7 @@ import type { UiCopy, UiLang } from '../data/i18nCopy';
 import {
   COMPOSER_PLACEHOLDERS,
   REAL_HERO_SPECIMENS,
+  VERDICT_COLORS_DARK,
   type RealHeroSpecimen,
 } from '../data/realLandingData';
 import { VERDICT_HEX } from '../utils/civicMath';
@@ -27,6 +28,7 @@ interface HeroProofStageProps {
   checksRemaining: number;
   routeNotice: string | null;
   isLite: boolean;
+  isDark?: boolean;
   onOpenLightbox: (specimen: RealHeroSpecimen) => void;
   onOpenScanLoupe: (specimen: RealHeroSpecimen) => void;
   inlineInputRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -72,6 +74,7 @@ function renderClaimWithRedline(
   redlineSpan: string | undefined,
   showRedline: boolean,
   isLite: boolean,
+  isDark: boolean,
 ) {
   const WJ = '\u2060';
   const wrapEnd = (text: string) => {
@@ -108,7 +111,7 @@ function renderClaimWithRedline(
           <path
             d="M0 7 C 28 4.2, 58 8.4, 100 5.5"
             fill="none"
-            stroke="#8C2D19"
+            stroke={isDark ? '#E07A68' : '#8C2D19'}
             strokeWidth="2.8"
             strokeLinecap="round"
             pathLength={100}
@@ -134,6 +137,7 @@ export function HeroProofStage({
   checksRemaining,
   routeNotice,
   isLite,
+  isDark = false,
   onOpenLightbox,
   onOpenScanLoupe,
   inlineInputRef,
@@ -240,6 +244,18 @@ export function HeroProofStage({
     });
   };
 
+  const handleFolioMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (isLite) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    e.currentTarget.style.setProperty('--lamp-opacity', '1');
+  };
+
+  const handleFolioMouseLeave = (e: ReactMouseEvent<HTMLDivElement>) => {
+    e.currentTarget.style.setProperty('--lamp-opacity', '0');
+  };
+
   const handleStackKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -265,7 +281,9 @@ export function HeroProofStage({
     }
   };
 
-  const verdictHex = VERDICT_HEX[activeSpecimen.verdict];
+  const verdictHex = isDark
+    ? VERDICT_COLORS_DARK[activeSpecimen.verdict]
+    : VERDICT_HEX[activeSpecimen.verdict];
   const reality = REALITY_BAR_DATA[activeSpecimen.id];
   const showHighlight = beat >= 1;
   const showRedline = activeSpecimen.verdict !== 'Supported' && beat >= 2;
@@ -278,7 +296,7 @@ export function HeroProofStage({
     <section
       id="the-record"
       aria-labelledby="hero-heading"
-      className="relative w-full scroll-mt-[72px] bg-[#FBF9F5] pt-7 pb-14 sm:pt-10 sm:pb-16"
+      className="relative w-full scroll-mt-[72px] bg-[var(--bg-rag-paper)] pt-7 pb-14 sm:pt-10 sm:pb-16"
     >
       {/* Subtle sunlit cotton-rag texture on non-Lite tiers (0 KB on Save-Data) */}
       {!isLite && (
@@ -296,16 +314,16 @@ export function HeroProofStage({
         <div className="flex flex-col gap-10 sm:gap-12">
           {/* Band 1: Centered Masthead & Forensic Light-Table Claim Desk */}
           <div className="mx-auto w-full max-w-3xl text-center">
-            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
+            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--verdict-contradicted-ink)]">
               {copy.heroEyebrow}
             </p>
             <h1
               id="hero-heading"
-              className="font-display hero-headline-v3 mx-auto mt-2.5 font-bold text-[#0E1013]"
+              className="font-display hero-headline-v3 mx-auto mt-2.5 font-bold text-[var(--ink-primary)]"
             >
               {copy.heroH1}
             </h1>
-            <p className="font-body mx-auto mt-3.5 max-w-[58ch] text-[1.05rem] leading-[1.52] text-[#3E434C] sm:text-[1.1rem]">
+            <p className="font-body mx-auto mt-3.5 max-w-[58ch] text-[1.05rem] leading-[1.52] text-[var(--ink-secondary)] sm:text-[1.1rem]">
               {copy.heroSubhead}
             </p>
 
@@ -318,7 +336,7 @@ export function HeroProofStage({
               className="paper-chamber paper-lamp-surface relative mt-6 overflow-hidden rounded-3xl p-5 text-left transition-colors focus-within:border-[#8C2D19]"
             >
               <div className="relative z-10 pb-2">
-                <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+                <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                   {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
                 </span>
               </div>
@@ -341,11 +359,11 @@ export function HeroProofStage({
                   }
                 }}
                 placeholder={placeholders[placeholderIdx]}
-                className="font-body relative z-10 w-full resize-none border-t border-b border-[#DCD5C9] bg-transparent py-2.5 text-[1rem] leading-[1.45] text-[#0E1013] placeholder:text-[#5C626E]/80 focus:outline-none"
+                className="font-body relative z-10 w-full resize-none border-t border-b border-[var(--border-hairline)] bg-transparent py-2.5 text-[1rem] leading-[1.45] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/80 focus:outline-none"
               />
 
               <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[#5C626E]">
+                <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[var(--ink-muted)]">
                   {copy.composerChecksLeft(checksRemaining)} · {copy.composerNoLogin}
                 </p>
                 <button
@@ -361,13 +379,13 @@ export function HeroProofStage({
             {routeNotice && (
               <p
                 role="status"
-                className="font-mono-tech mt-2.5 rounded-2xl border border-[#8C2D19]/35 bg-[#F8EFEC] px-4 py-2 text-left text-[11px] font-medium text-[#8C2D19]"
+                className="font-mono-tech mt-2.5 rounded-2xl border border-[var(--verdict-contradicted-ink)]/35 bg-[var(--verdict-contradicted-bg)] px-4 py-2 text-left text-[11px] font-medium text-[var(--verdict-contradicted-ink)]"
               >
                 {routeNotice}
               </p>
             )}
             {checksRemaining === 0 && (
-              <p className="font-mono-tech mt-2 text-[11px] text-[#5C626E]">
+              <p className="font-mono-tech mt-2 text-[11px] text-[var(--ink-muted)]">
                 {copy.composerLimitNote}
               </p>
             )}
@@ -402,13 +420,13 @@ export function HeroProofStage({
                           : 'folio-tab-inactive font-medium'
                       }`}
                     >
-                      <span className="mr-1.5 text-[#8C2D19]">{item.deckIndex}</span>
+                      <span className="mr-1.5 text-[var(--verdict-contradicted-ink)]">{item.deckIndex}</span>
                       <span>{lang === 'sw' ? item.tabLabelSw : item.tabLabel}</span>
                     </button>
                   );
                 })}
               </div>
-              <span className="font-mono-tech text-[11px] font-semibold text-[#5C626E]">
+              <span className="font-mono-tech text-[11px] font-semibold text-[var(--ink-muted)]">
                 {activeSpecimen.deckIndex} / 03
               </span>
             </div>
@@ -422,9 +440,9 @@ export function HeroProofStage({
                   nextTwo.deckIndex
                 } — ${lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel}`}
                 onClick={() => handleSelectCard(nextTwo.id)}
-                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[3.2deg] cursor-pointer rounded-3xl border border-[#6E5536] bg-[#E2D0AB] text-left shadow-[0_2px_8px_-2px_rgba(84,62,34,0.14)] transition-[transform,background-color] duration-200 hover:rotate-[4deg] hover:bg-[#EADAB9] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[2.3deg] sm:hover:rotate-[2.8deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[3.7deg] lg:hover:rotate-[4.2deg]"
+                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[3.2deg] cursor-pointer rounded-3xl border border-[#6E5536] dark:border-[#C4AA7A]/42 bg-[#E2D0AB] dark:bg-[#2C2820] text-left shadow-[0_2px_8px_-2px_rgba(84,62,34,0.14)] transition-[transform,background-color] duration-200 hover:rotate-[4deg] hover:bg-[#EADAB9] dark:hover:bg-[#322C23] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[2.3deg] sm:hover:rotate-[2.8deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[3.7deg] lg:hover:rotate-[4.2deg]"
               >
-                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] transition-colors group-hover:text-[#8C2D19] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
+                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] dark:text-[#D8C39E] transition-colors group-hover:text-[var(--verdict-contradicted-ink)] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
                   {nextTwo.deckIndex}
                 </span>
               </button>
@@ -436,9 +454,9 @@ export function HeroProofStage({
                   nextOne.deckIndex
                 } — ${lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel}`}
                 onClick={() => handleSelectCard(nextOne.id)}
-                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[1.6deg] cursor-pointer rounded-3xl border border-[#5E482E] bg-[#ECE0C3] text-left shadow-[0_2px_10px_-2px_rgba(84,62,34,0.16)] transition-[transform,background-color] duration-200 hover:rotate-[2.3deg] hover:bg-[#F3E8CE] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[1.15deg] sm:hover:rotate-[1.65deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[1.85deg] lg:hover:rotate-[2.35deg]"
+                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[1.6deg] cursor-pointer rounded-3xl border border-[#5E482E] dark:border-[#C4AA7A]/38 bg-[#ECE0C3] dark:bg-[#26231D] text-left shadow-[0_2px_10px_-2px_rgba(84,62,34,0.16)] transition-[transform,background-color] duration-200 hover:rotate-[2.3deg] hover:bg-[#F3E8CE] dark:hover:bg-[#2B271F] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[1.15deg] sm:hover:rotate-[1.65deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[1.85deg] lg:hover:rotate-[2.35deg]"
               >
-                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] transition-colors group-hover:text-[#8C2D19] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
+                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] dark:text-[#D8C39E] transition-colors group-hover:text-[var(--verdict-contradicted-ink)] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
                   {nextOne.deckIndex}
                 </span>
               </button>
@@ -455,7 +473,11 @@ export function HeroProofStage({
                 className="proof-sheet-coat relative z-10 overflow-visible"
               >
                 {/* Aged manila folio body — rounded dark Oxford border is the clean outer edge */}
-                <div className="folio-paper-body relative overflow-hidden rounded-3xl px-5 pt-6 pb-5 pl-8 sm:px-8 sm:pt-8 sm:pb-7 sm:pl-12 lg:px-10 lg:pt-9 lg:pb-8 lg:pl-14">
+                <div
+                  onMouseMove={handleFolioMouseMove}
+                  onMouseLeave={handleFolioMouseLeave}
+                  className="folio-paper-body paper-lamp-surface relative overflow-hidden rounded-3xl px-5 pt-6 pb-5 pl-8 sm:px-8 sm:pt-8 sm:pb-7 sm:pl-12 lg:px-10 lg:pt-9 lg:pb-8 lg:pl-14"
+                >
                   {/* Cotton-rag fiber texture (0 KB on Save-Data / lite mode) */}
                   {!isLite && (
                     <img
@@ -500,7 +522,7 @@ export function HeroProofStage({
                   {/* Inner hairline completing the Oxford double-rule against the outer dark border */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-[5px] rounded-[19px] border border-[#7C613D]/70"
+                    className="pointer-events-none absolute inset-[5px] rounded-[19px] border border-[#7C613D]/70 dark:border-[#C4AA7A]/35"
                   />
 
                   {/* Subtle horizontal archival fold crease across upper-mid sheet */}
@@ -515,32 +537,32 @@ export function HeroProofStage({
                     viewBox="0 0 44 10"
                     className="pointer-events-none absolute top-0 left-1/2 h-[10px] w-[42px] -translate-x-1/2"
                   >
-                    <rect x="2" y="0" width="40" height="9" fill="#F6EBD4" />
+                    <rect x="2" y="0" width="40" height="9" fill={isDark ? '#211F1B' : '#F6EBD4'} />
                     <path
                       d="M2 4 H15 M29 4 H42 M22 0.8 L26 4.8 L22 8.8 L18 4.8 Z"
                       fill="none"
-                      stroke="#4A3823"
+                      stroke={isDark ? '#B38C46' : '#4A3823'}
                       strokeWidth="1"
                     />
-                    <circle cx="22" cy="4.8" r="1.3" fill="#8C2D19" />
-                    <circle cx="13" cy="4.8" r="0.9" fill="#7C613D" />
-                    <circle cx="31" cy="4.8" r="0.9" fill="#7C613D" />
+                    <circle cx="22" cy="4.8" r="1.3" fill={isDark ? '#E07A68' : '#8C2D19'} />
+                    <circle cx="13" cy="4.8" r="0.9" fill={isDark ? '#D8B874' : '#7C613D'} />
+                    <circle cx="31" cy="4.8" r="0.9" fill={isDark ? '#D8B874' : '#7C613D'} />
                   </svg>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 44 10"
                     className="pointer-events-none absolute bottom-0 left-1/2 h-[10px] w-[42px] -translate-x-1/2"
                   >
-                    <rect x="2" y="1" width="40" height="9" fill="#ECDBB8" />
+                    <rect x="2" y="1" width="40" height="9" fill={isDark ? '#141310' : '#ECDBB8'} />
                     <path
                       d="M2 6 H15 M29 6 H42 M22 1.2 L26 5.2 L22 9.2 L18 5.2 Z"
                       fill="none"
-                      stroke="#4A3823"
+                      stroke={isDark ? '#B38C46' : '#4A3823'}
                       strokeWidth="1"
                     />
-                    <circle cx="22" cy="5.2" r="1.3" fill="#8C2D19" />
-                    <circle cx="13" cy="5.2" r="0.9" fill="#7C613D" />
-                    <circle cx="31" cy="5.2" r="0.9" fill="#7C613D" />
+                    <circle cx="22" cy="5.2" r="1.3" fill={isDark ? '#E07A68' : '#8C2D19'} />
+                    <circle cx="13" cy="5.2" r="0.9" fill={isDark ? '#D8B874' : '#7C613D'} />
+                    <circle cx="31" cy="5.2" r="0.9" fill={isDark ? '#D8B874' : '#7C613D'} />
                   </svg>
 
                   {/* Four curved broadsheet scroll medallions hugging the rounded-3xl corner arcs */}
@@ -561,24 +583,24 @@ export function HeroProofStage({
                       <path
                         d="M 5 34 V 24 A 19 19 0 0 1 24 5 H 34"
                         fill="none"
-                        stroke="#4A3823"
+                        stroke={isDark ? '#B38C46' : '#4A3823'}
                         strokeWidth="1"
                         strokeOpacity="0.45"
                       />
                       <path
                         d="M 9 34 V 24 A 15 15 0 0 1 24 9 H 34"
                         fill="none"
-                        stroke="#4A3823"
+                        stroke={isDark ? '#D8B874' : '#4A3823'}
                         strokeWidth="1"
                       />
-                      <line x1="18.9" y1="9.9" x2="17.5" y2="6.1" stroke="#7C613D" strokeWidth="0.9" />
-                      <line x1="9.9" y1="18.9" x2="6.1" y2="17.5" stroke="#7C613D" strokeWidth="0.9" />
+                      <line x1="18.9" y1="9.9" x2="17.5" y2="6.1" stroke={isDark ? '#B38C46' : '#7C613D'} strokeWidth="0.9" />
+                      <line x1="9.9" y1="18.9" x2="6.1" y2="17.5" stroke={isDark ? '#B38C46' : '#7C613D'} strokeWidth="0.9" />
                       <path
                         d="M 12 10.3 L 13.7 12 L 12 13.7 L 10.3 12 Z"
-                        fill="#8C2D19"
+                        fill={isDark ? '#E07A68' : '#8C2D19'}
                       />
-                      <circle cx="9" cy="35.8" r="0.95" fill="#7C613D" />
-                      <circle cx="35.8" cy="9" r="0.95" fill="#7C613D" />
+                      <circle cx="9" cy="35.8" r="0.95" fill={isDark ? '#D8B874' : '#7C613D'} />
+                      <circle cx="35.8" cy="9" r="0.95" fill={isDark ? '#D8B874' : '#7C613D'} />
                     </svg>
                   ))}
 
@@ -633,8 +655,8 @@ export function HeroProofStage({
                   <div className="relative z-10">
                   {/* Docket meta + verdict stamp (broadside double-rule divider) */}
                   <div className="proof-sheet-masthead-rule flex flex-wrap items-center justify-between gap-3 pb-3.5">
-                    <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C626E]">
-                      <span className="font-semibold text-[#0E1013]">
+                    <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ink-muted)]">
+                      <span className="font-semibold text-[var(--ink-primary)]">
                         {activeSpecimen.dateStr}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -658,6 +680,7 @@ export function HeroProofStage({
                         verdict={activeSpecimen.verdict}
                         label={copy.verdictLabels[activeSpecimen.verdict]}
                         angleDeg={activeSpecimen.stampAngleDeg}
+                        darkSurface={isDark}
                       />
                     </m.div>
                   </div>
@@ -665,28 +688,38 @@ export function HeroProofStage({
                   {/* Inner 2-pane split: Left claim & verbatim / Right real PDF scan + optical loupe */}
                   <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start lg:gap-10">
                     <div className="md:col-span-5">
-                      <h2 className="font-display text-[1.26rem] leading-[1.2] font-semibold text-[#0E1013] sm:text-[1.45rem] lg:text-[1.75rem]">
+                      <h2 className="font-display text-[1.26rem] leading-[1.2] font-semibold text-[var(--ink-primary)] sm:text-[1.45rem] lg:text-[1.75rem]">
                         {renderClaimWithRedline(
                           lang === 'sw' ? activeSpecimen.claimSw : activeSpecimen.claim,
                           lang === 'en' ? activeSpecimen.redlineSpan : undefined,
                           showRedline,
                           isLite,
+                          isDark,
                         )}
                       </h2>
 
-                      <p className="mt-3 max-w-[52ch] text-[0.95rem] leading-[1.56] text-[#3E434C] lg:text-[1rem]">
+                      <p className="mt-3 max-w-[52ch] text-[0.95rem] leading-[1.56] text-[var(--ink-secondary)] lg:text-[1rem]">
                         {lang === 'sw'
                           ? activeSpecimen.swSummary
                           : activeSpecimen.verdictSummary}
                       </p>
 
                       {reality && (
-                        <div className="mt-4 border-t border-[#CFC5B4] pt-2.5">
+                        <div className="mt-4 border-t border-[#CFC5B4] dark:border-[#2C313A] pt-2.5">
                           <div className="font-mono-tech flex items-center justify-between gap-2 text-[10.5px]">
-                            <span className="text-[#5C626E]">
+                            <span className="text-[var(--ink-muted)]">
                               {lang === 'sw' ? 'Kipimo cha uwiano' : 'Scale check'}
                             </span>
-                            <span className="font-semibold" style={{ color: reality.color }}>
+                            <span
+                              className="font-semibold"
+                              style={{
+                                color: isDark
+                                  ? reality.color === '#8C2D19'
+                                    ? '#E07A68'
+                                    : '#D49456'
+                                  : reality.color,
+                              }}
+                            >
                               {lang === 'sw' ? reality.ratioTextSw : reality.ratioText}
                             </span>
                           </div>
@@ -695,12 +728,16 @@ export function HeroProofStage({
                               className="h-full origin-left rounded-none transition-transform duration-300"
                               style={{
                                 width: `${Math.max(2, reality.sharePct)}%`,
-                                backgroundColor: reality.color,
+                                backgroundColor: isDark
+                                  ? reality.color === '#8C2D19'
+                                    ? '#E07A68'
+                                    : '#D49456'
+                                  : reality.color,
                                 transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
                               }}
                             />
                           </div>
-                          <div className="font-mono-tech mt-1 flex justify-between gap-2 text-[10px] text-[#5C626E]">
+                          <div className="font-mono-tech mt-1 flex justify-between gap-2 text-[10px] text-[var(--ink-muted)]">
                             <span>{lang === 'sw' ? reality.actualLabelSw : reality.actualLabel}</span>
                             <span>{lang === 'sw' ? reality.claimLabelSw : reality.claimLabel}</span>
                           </div>
@@ -711,12 +748,12 @@ export function HeroProofStage({
                       <div className="proof-slip-quote relative mt-4 p-3.5 pt-4">
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute -top-[6px] left-5 h-3 w-12 rotate-[-1.5deg] border border-[#BFA87E]/65 bg-[#EFE2C0]/78 shadow-[0_1px_1px_rgba(84,62,34,0.12)]"
+                          className="pointer-events-none absolute -top-[6px] left-5 h-3 w-12 rotate-[-1.5deg] border border-[#BFA87E]/65 dark:border-[#C4AA7A]/28 bg-[#EFE2C0]/78 dark:bg-[#24211B]/88 shadow-[0_1px_1px_rgba(84,62,34,0.12)]"
                         />
-                        <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+                        <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                           {copy.verbatimRecordLabel}
                         </p>
-                        <blockquote className="font-body mt-1 text-[0.92rem] leading-[1.48] text-[#0E1013]">
+                        <blockquote className="font-body mt-1 text-[0.92rem] leading-[1.48] text-[var(--ink-primary)]">
                           “{activeSpecimen.verbatimQuote}”
                         </blockquote>
                       </div>
@@ -749,8 +786,8 @@ export function HeroProofStage({
                                 />
                                 <circle cx="6.2" cy="6.2" r="1.45" fill="#C9A45A" stroke="#5A401E" strokeWidth="0.65" />
                                 <circle cx="6.2" cy="6.2" r="0.45" fill="#FFF7DE" />
-                                <circle cx="2" cy="19.5" r="0.8" fill="#8C2D19" />
-                                <circle cx="19.5" cy="2" r="0.8" fill="#8C2D19" />
+                                <circle cx="2" cy="19.5" r="0.8" fill={isDark ? '#E07A68' : '#8C2D19'} />
+                                <circle cx="19.5" cy="2" r="0.8" fill={isDark ? '#E07A68' : '#8C2D19'} />
                               </svg>
                             ))}
 
@@ -762,7 +799,7 @@ export function HeroProofStage({
                                 setLoupe((prev) => ({ ...prev, active: false }))
                               }
                               aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
-                              className="group relative block w-full cursor-crosshair overflow-hidden rounded-[6px] border border-[#4A3823]/75 bg-white text-left shadow-[0_1px_3px_rgba(72,50,24,0.18),0_4px_10px_-6px_rgba(72,50,24,0.2)]"
+                              className="group relative block w-full cursor-crosshair overflow-hidden rounded-[6px] border border-[#4A3823]/75 dark:border-[#C4AA7A]/38 bg-white text-left shadow-[0_1px_3px_rgba(72,50,24,0.18),0_4px_10px_-6px_rgba(72,50,24,0.2)]"
                             >
                               <img
                                 src={activeSpecimen.proofCropUrl}
@@ -839,24 +876,24 @@ export function HeroProofStage({
                               )}
                             </button>
                           </div>
-                          <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5C626E]">
+                          <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--ink-muted)]">
                             <span className="hidden md:inline">{copy.loupeHint}</span>
                             <span>{activeSpecimen.sourceTitle}</span>
                           </div>
                         </>
                       ) : (
                         <div className="proof-slip-quote p-4">
-                          <p className="font-mono-tech text-[11px] font-semibold text-[#8C2D19]">
+                          <p className="font-mono-tech text-[11px] font-semibold text-[var(--verdict-contradicted-ink)]">
                             {copy.htmlFallbackNotice}
                           </p>
-                          <p className="font-mono-tech mt-1 text-[10.5px] text-[#5C626E]">
+                          <p className="font-mono-tech mt-1 text-[10.5px] text-[var(--ink-muted)]">
                             {activeSpecimen.printedPageLabel}
                           </p>
-                          <p className="font-body mt-2.5 text-[1rem] leading-[1.55] text-[#0E1013]">
+                          <p className="font-body mt-2.5 text-[1rem] leading-[1.55] text-[var(--ink-primary)]">
                             “{activeSpecimen.verbatimQuote}”
                           </p>
                           <details className="mt-3">
-                            <summary className="civic-summary font-mono-tech cursor-pointer text-[11px] font-semibold text-[#0E1013] underline underline-offset-4">
+                            <summary className="civic-summary font-mono-tech cursor-pointer text-[11px] font-semibold text-[var(--ink-primary)] underline underline-offset-4">
                               {copy.showScanFallback}
                             </summary>
                             <button
@@ -877,7 +914,7 @@ export function HeroProofStage({
 
                       {/* Monospace audit tape */}
                       {activeSpecimen.tapeLines && (
-                        <pre className="proof-tape-strip font-mono-tech mt-3.5 overflow-x-auto px-4 py-2.5 text-[11px] leading-[1.6] text-[#3E434C]">
+                        <pre className="proof-tape-strip font-mono-tech mt-3.5 overflow-x-auto px-4 py-2.5 text-[11px] leading-[1.6] text-[var(--ink-secondary)]">
                           {activeSpecimen.tapeLines.join('\n')}
                         </pre>
                       )}
@@ -889,7 +926,7 @@ export function HeroProofStage({
                     <button
                       type="button"
                       onClick={() => onOpenLightbox(activeSpecimen)}
-                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#6E2313] bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] shadow-[0_2px_6px_-2px_rgba(84,54,28,0.34)] whitespace-nowrap transition-[transform,box-shadow,background-color] hover:bg-[#641E10] active:translate-y-[1px] active:shadow-[0_1px_3px_-1px_rgba(84,54,28,0.3)]"
+                      className="btn-gleam font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#6E2313] bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] shadow-[0_2px_6px_-2px_rgba(84,54,28,0.34)] whitespace-nowrap transition-[transform,box-shadow,background-color] hover:bg-[#641E10] active:translate-y-[1px] active:shadow-[0_1px_3px_-1px_rgba(84,54,28,0.3)]"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       <span>{copy.previewShareBtn}</span>
@@ -897,7 +934,7 @@ export function HeroProofStage({
                     <button
                       type="button"
                       onClick={() => onOpenScanLoupe(activeSpecimen)}
-                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[#3E434C] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[#0E1013]"
+                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[var(--ink-secondary)] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[var(--ink-primary)]"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
                       <span>{copy.openScanBtn}</span>
@@ -911,29 +948,29 @@ export function HeroProofStage({
         </div>
 
         {/* Below-the-Fold 3-Column "The Rumor Tax vs. The Record" contrast strip */}
-        <div className="mt-14 border-t border-[#DCD5C9] pt-8">
-          <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5C626E]">
+        <div className="mt-14 border-t border-[var(--border-hairline)] pt-8">
+          <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
             {copy.bridgeHeading}
           </p>
-          <div className="mt-4 grid grid-cols-1 gap-0 overflow-hidden rounded-3xl border border-[#DCD5C9] md:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-0 overflow-hidden rounded-3xl border border-[var(--border-hairline)] md:grid-cols-3">
             {copy.bridgeCols.map((col, idx) => (
               <div
                 key={col.tag}
                 className={`p-5 ${
-                  idx < 2 ? 'border-b border-[#DCD5C9] md:border-r md:border-b-0' : ''
-                } ${idx === 2 ? 'bg-[#FAF6EE]' : 'bg-[#FFFFFF]'}`}
+                  idx < 2 ? 'border-b border-[var(--border-hairline)] md:border-r md:border-b-0' : ''
+                } ${idx === 2 ? 'bg-[var(--bg-chamber)]' : 'bg-[var(--bg-surface)]'}`}
               >
                 <p
                   className={`font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.07em] ${
-                    idx === 2 ? 'text-[#8C2D19]' : 'text-[#5C626E]'
+                    idx === 2 ? 'text-[var(--verdict-contradicted-ink)]' : 'text-[var(--ink-muted)]'
                   }`}
                 >
                   {col.tag}
                 </p>
-                <h3 className="font-display mt-2 text-[1.18rem] font-semibold text-[#0E1013]">
+                <h3 className="font-display mt-2 text-[1.18rem] font-semibold text-[var(--ink-primary)]">
                   {col.title}
                 </h3>
-                <p className="mt-1.5 text-[0.95rem] leading-[1.52] text-[#3E434C]">
+                <p className="mt-1.5 text-[0.95rem] leading-[1.52] text-[var(--ink-secondary)]">
                   {col.body}
                 </p>
               </div>

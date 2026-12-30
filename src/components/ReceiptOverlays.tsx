@@ -213,12 +213,12 @@ export function TearOffLightbox({
           <div className="tear-serration w-full bg-[#121417]" aria-hidden="true" />
 
           {/* Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-[#DCD5C9] bg-[#FBF9F5] px-4 py-3 sm:px-5">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-rag-paper)] px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <p className="font-mono-tech truncate text-[11px] font-semibold tracking-[0.06em] uppercase text-[#0E1013]">
+              <p className="font-mono-tech truncate text-[11px] font-semibold tracking-[0.06em] uppercase text-[var(--ink-primary)]">
                 {copy.lightboxTitle}
               </p>
-              <p className="font-mono-tech mt-0.5 text-[11px] text-[#5C626E]">
+              <p className="font-mono-tech mt-0.5 text-[11px] text-[var(--ink-muted)]">
                 #{specimen.id} · {specimen.pageAnchor}
                 {pngState ? ` · ${pngState.kb} KB PNG` : ''}
               </p>
@@ -234,17 +234,17 @@ export function TearOffLightbox({
           </div>
 
           {/* PNG Preview Well */}
-          <div className="border-b border-[#DCD5C9] bg-[#ECE6DA] p-4 sm:p-5">
-            <div className="paper-sheet mx-auto flex aspect-[4/5] w-full max-w-[360px] items-center justify-center overflow-hidden rounded-2xl bg-[#FBF9F5]">
+          <div className="border-b border-[var(--border-hairline)] bg-[#ECE6DA] dark:bg-[#23262E] p-4 sm:p-5">
+            <div className="paper-sheet mx-auto flex aspect-[4/5] w-full max-w-[360px] items-center justify-center overflow-hidden rounded-2xl bg-[var(--bg-rag-paper)]">
               {rendering && (
-                <div className="font-mono-tech px-4 text-center text-[12px] text-[#5C626E]">
+                <div className="font-mono-tech px-4 text-center text-[12px] text-[var(--ink-muted)]">
                   {lang === 'sw'
                     ? 'Inaandaa risiti na msimbo wa QR…'
                     : 'Typesetting broadside & QR…'}
                 </div>
               )}
               {!rendering && errorMsg && (
-                <div className="font-mono-tech px-4 text-center text-[12px] text-[#8C2D19]">
+                <div className="font-mono-tech px-4 text-center text-[12px] text-[var(--verdict-contradicted-ink)]">
                   {errorMsg}
                 </div>
               )}
@@ -259,7 +259,7 @@ export function TearOffLightbox({
           </div>
 
           {/* Controls: Share receipt popover, Download PNG, Copy citation, Dismiss */}
-          <div className="relative bg-[#FBF9F5] p-4 sm:p-5">
+          <div className="relative bg-[var(--bg-rag-paper)] p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <button
@@ -277,7 +277,7 @@ export function TearOffLightbox({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] overflow-hidden rounded-2xl border border-[#4A3823]/75 bg-[#FFFFFF] py-1"
+                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] overflow-hidden rounded-2xl border border-[#4A3823]/75 dark:border-[#C4AA7A]/38 bg-[var(--bg-surface)] py-1"
                   >
                     {specimen.canShare ? (
                       <a
@@ -286,19 +286,19 @@ export function TearOffLightbox({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => setShareMenuOpen(false)}
-                        className="font-mono-tech flex min-h-[44px] items-center justify-between gap-2 px-3.5 text-[12px] font-medium text-[#0E1013] hover:bg-[#F4F0E8]"
+                        className="font-mono-tech flex min-h-[44px] items-center justify-between gap-2 px-3.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-vellum)]"
                       >
                         <span>{copy.shareWhatsApp}</span>
-                        <ExternalLink className="h-3.5 w-3.5 text-[#5C626E]" aria-hidden="true" />
+                        <ExternalLink className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                       </a>
                     ) : (
                       <div
                         role="menuitem"
                         aria-disabled="true"
-                        className="font-mono-tech flex min-h-[44px] flex-col justify-center px-3.5 py-2 text-[11px] text-[#5C626E]"
+                        className="font-mono-tech flex min-h-[44px] flex-col justify-center px-3.5 py-2 text-[11px] text-[var(--ink-muted)]"
                       >
                         <span className="line-through">{copy.shareWhatsApp}</span>
-                        <span className="text-[10px] text-[#8C2D19]">{copy.shareBlockedNotice}</span>
+                        <span className="text-[10px] text-[var(--verdict-contradicted-ink)]">{copy.shareBlockedNotice}</span>
                       </div>
                     )}
 
@@ -308,23 +308,23 @@ export function TearOffLightbox({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setShareMenuOpen(false)}
-                      className="font-mono-tech flex min-h-[44px] items-center justify-between gap-2 border-t border-[#DCD5C9] px-3.5 text-[12px] font-medium text-[#0E1013] hover:bg-[#F4F0E8]"
+                      className="font-mono-tech flex min-h-[44px] items-center justify-between gap-2 border-t border-[var(--border-hairline)] px-3.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-vellum)]"
                     >
                       <span>{copy.sharePostX}</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-[#5C626E]" aria-hidden="true" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                     </a>
 
                     <button
                       type="button"
                       role="menuitem"
                       onClick={handleCopyLink}
-                      className="font-mono-tech flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 border-t border-[#DCD5C9] px-3.5 text-left text-[12px] font-medium text-[#0E1013] hover:bg-[#F4F0E8]"
+                      className="font-mono-tech flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 border-t border-[var(--border-hairline)] px-3.5 text-left text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-vellum)]"
                     >
                       <span>{copiedLink ? copy.shareCopiedLink : copy.shareCopyLink}</span>
                       {copiedLink ? (
-                        <Check className="h-3.5 w-3.5 text-[#1F6B45]" aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5 text-[var(--verdict-supported-ink)]" aria-hidden="true" />
                       ) : (
-                        <Copy className="h-3.5 w-3.5 text-[#5C626E]" aria-hidden="true" />
+                        <Copy className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                       )}
                     </button>
 
@@ -333,10 +333,10 @@ export function TearOffLightbox({
                         type="button"
                         role="menuitem"
                         onClick={handleDeviceShare}
-                        className="font-mono-tech flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 border-t border-[#DCD5C9] px-3.5 text-left text-[12px] font-medium text-[#0E1013] hover:bg-[#F4F0E8]"
+                        className="font-mono-tech flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 border-t border-[var(--border-hairline)] px-3.5 text-left text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-vellum)]"
                       >
                         <span>{copy.shareDevice}</span>
-                        <Share2 className="h-3.5 w-3.5 text-[#5C626E]" aria-hidden="true" />
+                        <Share2 className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -353,7 +353,7 @@ export function TearOffLightbox({
                   <span>{copy.downloadPng}</span>
                 </a>
               ) : (
-                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DFD3BC] bg-[#F4F0E8] px-4 text-[12px] text-[#6B5A45]">
+                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DFD3BC] dark:border-[#2C313A] bg-[var(--bg-vellum)] px-4 text-[12px] text-[#6B5A45] dark:text-[#B4A994]">
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.downloadPng}</span>
                 </span>
@@ -366,7 +366,7 @@ export function TearOffLightbox({
               >
                 {copiedCitation ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-[#1F6B45]" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 text-[var(--verdict-supported-ink)]" aria-hidden="true" />
                     <span>{copy.copiedLabel}</span>
                   </>
                 ) : (
@@ -380,7 +380,7 @@ export function TearOffLightbox({
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="font-mono-tech ml-auto inline-flex min-h-[44px] cursor-pointer items-center px-3 text-[12px] text-[#5C626E] underline underline-offset-4 hover:text-[#0E1013]"
+                className="font-mono-tech ml-auto inline-flex min-h-[44px] cursor-pointer items-center px-3 text-[12px] text-[var(--ink-muted)] underline underline-offset-4 hover:text-[var(--ink-primary)]"
               >
                 {copy.dismissLabel}
               </button>
@@ -485,7 +485,7 @@ export function ScanLoupeDialog({
             className="flex flex-1 items-center justify-center overflow-auto bg-[#171A20] p-4 sm:p-8"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            <div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#4A3823]/75 bg-[#FFFFFF] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.45)]">
+            <div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#4A3823]/75 dark:border-[#C4AA7A]/38 bg-[var(--bg-surface)] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.45)]">
               <img
                 src={specimen.proofCropUrl}
                 alt={specimen.proofCropAlt}
@@ -497,7 +497,7 @@ export function ScanLoupeDialog({
                 <div
                   key={idx}
                   aria-hidden="true"
-                  className="pointer-events-none absolute border border-[#8C2D19]/70 bg-[#F3E1B6]/35"
+                  className="pointer-events-none absolute border border-[var(--verdict-contradicted-ink)]/70 bg-[#F3E1B6]/35 dark:bg-[#D49456]/20"
                   style={{
                     top: `${rect.top}%`,
                     left: `${rect.left}%`,
@@ -591,7 +591,7 @@ export function MobileClaimDeskDialog({
         className="paper-chamber relative overflow-hidden rounded-3xl p-5 transition-colors focus-within:border-[#8C2D19]"
       >
         <div className="relative z-10 flex items-center justify-between gap-2 pb-2">
-          <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+          <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
             {lang === 'sw' ? 'Meza ya madai' : 'Claim desk'}
           </span>
           <button
@@ -623,11 +623,11 @@ export function MobileClaimDeskDialog({
           }}
           disabled={disabled}
           placeholder={placeholders[placeholderIdx]}
-          className="font-body relative z-10 w-full resize-none border-t border-b border-[#DCD5C9] bg-transparent py-2.5 text-[16px] leading-[1.45] text-[#0E1013] placeholder:text-[#5C626E]/80 focus:outline-none disabled:opacity-60"
+          className="font-body relative z-10 w-full resize-none border-t border-b border-[var(--border-hairline)] bg-transparent py-2.5 text-[16px] leading-[1.45] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/80 focus:outline-none disabled:opacity-60"
         />
 
         <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[#5C626E]">
+          <p className="font-mono-tech text-[10.5px] leading-[1.35] text-[var(--ink-muted)]">
             {copy.composerChecksLeft(checksRemaining)} · {copy.composerNoLogin}
           </p>
           <button
@@ -640,7 +640,7 @@ export function MobileClaimDeskDialog({
         </div>
 
         {disabled && (
-          <p className="font-mono-tech mt-2.5 text-[11px] text-[#5C626E]">
+          <p className="font-mono-tech mt-2.5 text-[11px] text-[var(--ink-muted)]">
             {copy.composerLimitNote}
           </p>
         )}

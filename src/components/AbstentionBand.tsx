@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
@@ -70,6 +71,18 @@ export function AbstentionBand({
     if (Math.abs(dx) > 48) {
       handleSelect(dx < 0 ? nextOne.id : nextTwo.id);
     }
+  };
+
+  const handleCardMouseMove = (e: ReactMouseEvent<HTMLElement>) => {
+    if (isLite) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    e.currentTarget.style.setProperty('--lamp-opacity', '1');
+  };
+
+  const handleCardMouseLeave = (e: ReactMouseEvent<HTMLElement>) => {
+    e.currentTarget.style.setProperty('--lamp-opacity', '0');
   };
 
   const displayQuery = customQuery
@@ -217,10 +230,12 @@ export function AbstentionBand({
               {/* Active Front Refusal Card */}
               <m.article
                 key={`${active.id}-${customQuery ?? 'preset'}`}
+                onMouseMove={handleCardMouseMove}
+                onMouseLeave={handleCardMouseLeave}
                 initial={isLite ? false : { opacity: 0.9, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: isLite ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 rounded-3xl border border-[#9AA8C7]/65 bg-[#1B1E23] p-5 sm:p-7"
+                className="paper-lamp-surface paper-lamp-dark relative z-10 overflow-hidden rounded-3xl border border-[#9AA8C7]/65 bg-[#1B1E23] p-5 sm:p-7"
                 style={{
                   boxShadow:
                     '1px 1px 0 #2C313A, 4px 4px 0 #121417, 5px 5px 0 #2C313A',

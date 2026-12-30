@@ -189,8 +189,8 @@ export function ClosingColophon({
       >
         {infoModal && (
           <div>
-            <div className="flex items-center justify-between gap-3 border-b border-[#4A3823]/75 bg-[#FAF6EE] px-5 py-3.5">
-              <h3 className="font-display text-[1.2rem] font-bold text-[#0E1013]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#4A3823]/75 dark:border-[#C4AA7A]/38 bg-[var(--bg-chamber)] px-5 py-3.5">
+              <h3 className="font-display text-[1.2rem] font-bold text-[var(--ink-primary)]">
                 {modalTitle}
               </h3>
               <button
@@ -202,7 +202,7 @@ export function ClosingColophon({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5 text-[0.98rem] leading-[1.6] text-[#3E434C]">
+            <div className="p-5 text-[0.98rem] leading-[1.6] text-[var(--ink-secondary)]">
               <p>{modalBody}</p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 {infoModal === 'counties' && (

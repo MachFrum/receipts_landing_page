@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from 'motion/react';
+import { Moon, Sun } from 'lucide-react';
 import { AbstentionBand } from './components/AbstentionBand';
 import { WaxSealMark } from './components/BroadsideMarks';
 import { ClosingColophon } from './components/ClosingColophon';
@@ -22,6 +23,7 @@ import {
 } from './data/realLandingData';
 import { formatKes, matchQueryToRealRoute } from './utils/civicMath';
 import { useFidelityTier } from './utils/fidelity';
+import { useTheme } from './utils/theme';
 
 const SESSION_CHECKS_KEY = 'kr_session_checks_v3';
 const MAX_DAILY_CHECKS = 3;
@@ -52,6 +54,14 @@ function extractReceiptIdFromHash(): string | null {
 
 export function App() {
   const { tier, isLite, canUse3D } = useFidelityTier();
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
+  const [themePulseKey, setThemePulseKey] = useState(0);
+
+  const handleToggleTheme = useCallback(() => {
+    toggleTheme();
+    setThemePulseKey((k) => k + 1);
+  }, [toggleTheme]);
 
   const [lang, setLang] = useState<UiLang>('en');
   const [checksRemaining, setChecksRemaining] = useState<number>(readInitialChecks);
@@ -274,13 +284,13 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domAnimation}>
-        <div className="min-h-screen bg-[#FBF9F5] text-[#0E1013]">
+        <div className="min-h-screen bg-[var(--bg-rag-paper)] text-[var(--ink-primary)] transition-colors duration-200">
           {/* Sticky Opaque 56px Broadside Masthead */}
-          <header className="sticky top-0 z-40 h-14 w-full border-b border-[#DCD5C9] bg-[#FBF9F5]">
+          <header className="sticky top-0 z-40 h-14 w-full border-b border-[var(--border-hairline)] bg-[var(--bg-rag-paper)] transition-colors duration-200">
             <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
               <a
                 href="#the-record"
-                className="flex min-h-[44px] shrink-0 items-center gap-2.5 text-[#0E1013]"
+                className="flex min-h-[44px] shrink-0 items-center gap-2.5 text-[var(--ink-primary)]"
               >
                 <WaxSealMark size={24} />
                 <span className="font-display text-[1.15rem] font-bold tracking-[-0.02em] whitespace-nowrap">
@@ -301,15 +311,15 @@ export function App() {
                       aria-current={isActive ? 'true' : undefined}
                       className={`font-mono-tech relative flex h-14 items-center text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors ${
                         isActive
-                          ? 'font-semibold text-[#8C2D19]'
-                          : 'font-medium text-[#3E434C] hover:text-[#8C2D19]'
+                          ? 'font-semibold text-[var(--verdict-contradicted-ink)]'
+                          : 'font-medium text-[var(--ink-secondary)] hover:text-[var(--verdict-contradicted-ink)]'
                       }`}
                     >
                       <span>{item.label}</span>
                       {isActive && (
                         <span
                           aria-hidden="true"
-                          className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#8C2D19]"
+                          className="absolute right-0 bottom-0 left-0 h-[2px] bg-[var(--verdict-contradicted-ink)]"
                         />
                       )}
                     </a>
@@ -317,18 +327,75 @@ export function App() {
                 })}
               </nav>
 
-              <div className="flex shrink-0 items-center">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setLang((l) => (l === 'en' ? 'sw' : 'en'))}
                   aria-label={copy.langSwitchAria}
                   className="folio-tab-inactive font-mono-tech flex min-h-[44px] min-w-[68px] cursor-pointer items-center justify-center rounded-full px-3 text-[11px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
                 >
-                  <span className={lang === 'en' ? 'text-[#8C2D19]' : 'text-[#5C626E]'}>EN</span>
-                  <span className="mx-1 text-[#DCD5C9]" aria-hidden="true">
+                  <span
+                    className={
+                      lang === 'en'
+                        ? 'text-[var(--verdict-contradicted-ink)]'
+                        : 'text-[var(--ink-muted)]'
+                    }
+                  >
+                    EN
+                  </span>
+                  <span className="mx-1 text-[var(--border-hairline)]" aria-hidden="true">
                     |
                   </span>
-                  <span className={lang === 'sw' ? 'text-[#8C2D19]' : 'text-[#5C626E]'}>SW</span>
+                  <span
+                    className={
+                      lang === 'sw'
+                        ? 'text-[var(--verdict-contradicted-ink)]'
+                        : 'text-[var(--ink-muted)]'
+                    }
+                  >
+                    SW
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleTheme}
+                  aria-label={isDark ? copy.themeSwitchToLightAria : copy.themeSwitchToDarkAria}
+                  title={isDark ? copy.themeSwitchToLightAria : copy.themeSwitchToDarkAria}
+                  aria-pressed={isDark}
+                  className="folio-tab-inactive relative flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
+                >
+                  {themePulseKey > 0 && !isLite && (
+                    <span
+                      key={themePulseKey}
+                      aria-hidden="true"
+                      className="theme-toggle-gleam pointer-events-none absolute inset-0 rounded-full border border-transparent"
+                    />
+                  )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isDark ? (
+                      <m.span
+                        key="sun"
+                        initial={isLite ? false : { rotate: -90, scale: 0.65, opacity: 0 }}
+                        animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                        exit={isLite ? undefined : { rotate: 90, scale: 0.65, opacity: 0 }}
+                        transition={{ duration: isLite ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="inline-flex items-center justify-center"
+                      >
+                        <Sun className="h-[17px] w-[17px] text-[#E6C87E]" aria-hidden="true" />
+                      </m.span>
+                    ) : (
+                      <m.span
+                        key="moon"
+                        initial={isLite ? false : { rotate: 90, scale: 0.65, opacity: 0 }}
+                        animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                        exit={isLite ? undefined : { rotate: -90, scale: 0.65, opacity: 0 }}
+                        transition={{ duration: isLite ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="inline-flex items-center justify-center"
+                      >
+                        <Moon className="h-[17px] w-[17px] text-[#4A3823]" aria-hidden="true" />
+                      </m.span>
+                    )}
+                  </AnimatePresence>
                 </button>
               </div>
             </div>
@@ -336,7 +403,7 @@ export function App() {
             <span
               ref={progressBarRef}
               aria-hidden="true"
-              className="masthead-progress-bar pointer-events-none block h-[2px] w-full bg-[#8C2D19]"
+              className="masthead-progress-bar pointer-events-none block h-[2px] w-full bg-[var(--verdict-contradicted-ink)]"
               style={{ transform: 'scaleX(0)' }}
             />
           </header>
@@ -355,6 +422,7 @@ export function App() {
               checksRemaining={checksRemaining}
               routeNotice={routeNotice}
               isLite={isLite}
+              isDark={isDark}
               onOpenLightbox={setLightboxSpecimen}
               onOpenScanLoupe={setScanLoupeSpecimen}
               inlineInputRef={inlineInputRef}
@@ -372,6 +440,7 @@ export function App() {
               onSelectCounty={setSelectedCountyCode}
               canUse3D={canUse3D}
               isLite={isLite}
+              isDark={isDark}
               onDialogStateChange={setAtlasDialogOpen}
             />
 

@@ -6,6 +6,8 @@ export interface UiCopy {
   brandName: string;
   navItems: [string, string, string, string];
   langSwitchAria: string;
+  themeSwitchToDarkAria: string;
+  themeSwitchToLightAria: string;
   mobileAskPill: string;
 
   // Section 1: Hero & Light-Table Claim Desk
@@ -177,6 +179,8 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     brandName: 'Kenya Receipts',
     navItems: ['01 The record', '02 47 Counties', '03 Not in the record', '04 Statutory math'],
     langSwitchAria: 'Switch language between English and Swahili',
+    themeSwitchToDarkAria: 'Switch to dark mode',
+    themeSwitchToLightAria: 'Switch to light mode',
     mobileAskPill: 'Ask a claim',
 
     heroEyebrow: 'PRIMARY KENYAN RECORDS · ZERO SOCIAL MEDIA',
@@ -380,6 +384,8 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     brandName: 'Kenya Receipts',
     navItems: ['01 Rekodi', '02 Kaunti 47', '03 Haipo rekodini', '04 Hesabu'],
     langSwitchAria: 'Badilisha lugha kati ya Kiingereza na Kiswahili',
+    themeSwitchToDarkAria: 'Washa hali ya giza',
+    themeSwitchToLightAria: 'Washa hali ya mwanga',
     mobileAskPill: 'Uliza dai',
 
     heroEyebrow: 'REKODI RASMI ZA KENYA · SIFURI MITANDAO YA KIJAMII',

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
   /* v3 Archival Broadside Surface Tokens */
@@ -52,6 +53,36 @@
   --ease-editorial-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Compatibility aliases for index.html */
+  --bg-canvas: var(--bg-rag-paper);
+  --text-primary: var(--ink-primary);
+}
+
+:root[data-theme="dark"] {
+  --bg-rag-paper: #0e1013;
+  --bg-vellum: #121417;
+  --bg-chamber: #171a20;
+  --bg-surface: #1b1e23;
+
+  --ink-primary: #f4f0e8;
+  --ink-secondary: #c9c3b8;
+  --ink-muted: #a6acb8;
+  --border-hairline: #2c313a;
+  --accent-verdigris: #5ba3a8;
+  --highlight-wash: rgba(212, 148, 86, 0.28);
+
+  --verdict-supported-ink: #6db884;
+  --verdict-supported-bg: rgba(109, 184, 132, 0.14);
+  --verdict-contradicted-ink: #e07a68;
+  --verdict-contradicted-bg: rgba(224, 122, 104, 0.14);
+  --verdict-context-ink: #d49456;
+  --verdict-context-bg: rgba(212, 148, 86, 0.14);
+  --verdict-silent-ink: #9aa8c7;
+  --verdict-silent-bg: rgba(154, 168, 199, 0.14);
+  --verdict-recordonly-ink: #5ba3a8;
+  --verdict-recordonly-bg: rgba(91, 163, 168, 0.14);
+
+  --paper-edge-1: 0 1px 0 rgba(0, 0, 0, 0.52), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --paper-edge-stack: 1px 1px 0 #2c313a, 3px 3px 0 #121417, 4px 4px 0 #2c313a;
   --bg-canvas: var(--bg-rag-paper);
   --text-primary: var(--ink-primary);
 }
@@ -127,20 +158,31 @@
   outline-offset: -5px;
 }
 
-/* Paper-Lamp warm radial cursor sheen on Light-Table Claim Desk (desktop hover only) */
+/* Paper-Lamp warm radial cursor sheen on Desk & Folio cards (desktop hover only) */
 @media (hover: hover) and (pointer: fine) {
   .paper-lamp-surface::before {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
+    z-index: 1;
+    border-radius: inherit;
     background: radial-gradient(
-      280px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(140, 45, 25, 0.085),
-      transparent 70%
+      320px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(140, 45, 25, 0.08),
+      transparent 68%
     );
     opacity: var(--lamp-opacity, 0);
-    transition: opacity 200ms var(--ease-editorial-out);
+    transition: opacity 220ms var(--ease-editorial-out);
+  }
+
+  html[data-theme="dark"] .paper-lamp-surface::before,
+  .paper-lamp-dark::before {
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(216, 184, 116, 0.1),
+      transparent 68%
+    );
   }
 }
 
@@ -693,8 +735,14 @@ html[data-fidelity="lite"] {
 
 @media (prefers-reduced-motion: reduce) {
   .folio-tab-active,
-  .folio-tab-dark-active {
-    animation: none;
+  .folio-tab-dark-active,
+  .folio-card-orbit,
+  .folio-tier-orbit,
+  .folio-delta-shimmer,
+  .theme-toggle-gleam,
+  .btn-gleam::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -745,6 +793,406 @@ html[data-fidelity="lite"] {
   border-color: rgba(216, 184, 116, 0.42);
   background-color: #191b1f;
   color: #f4f0e8;
+}
+
+/* Dark theme overrides for tactile chrome, dialogs, and archival folio */
+html[data-theme="dark"] .paper-chamber {
+  border-color: #2c313a;
+  outline-color: rgba(196, 170, 122, 0.18);
+}
+
+html[data-theme="dark"] .tear-serration {
+  background-image: linear-gradient(135deg, #0e1013 50%, transparent 50%),
+    linear-gradient(225deg, #0e1013 50%, transparent 50%);
+}
+
+html[data-theme="dark"] input[type="range"].ledger-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    #f4f0e8 0%,
+    #f4f0e8 var(--slider-pct, 10%),
+    #2c313a var(--slider-pct, 10%),
+    #2c313a 100%
+  );
+}
+
+html[data-theme="dark"] input[type="range"].ledger-slider::-webkit-slider-thumb {
+  background: #e07a68;
+  border-color: #121417;
+  box-shadow: 0 1px 0 #000000, 0 0 0 1px #f4f0e8;
+}
+
+html[data-theme="dark"] input[type="range"].ledger-slider::-moz-range-track {
+  background: linear-gradient(
+    to right,
+    #f4f0e8 0%,
+    #f4f0e8 var(--slider-pct, 10%),
+    #2c313a var(--slider-pct, 10%),
+    #2c313a 100%
+  );
+}
+
+html[data-theme="dark"] input[type="range"].ledger-slider::-moz-range-thumb {
+  background: #e07a68;
+  border-color: #121417;
+  box-shadow: 0 1px 0 #000000, 0 0 0 1px #f4f0e8;
+}
+
+html[data-theme="dark"] dialog.archival-dialog {
+  border-color: #2c313a;
+  background: #171a20;
+  color: #f4f0e8;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 18px 42px -12px rgba(0, 0, 0, 0.72);
+}
+
+html[data-theme="dark"] dialog.archival-dialog::backdrop {
+  background: rgba(5, 7, 10, 0.82);
+}
+
+html[data-theme="dark"] .optical-loupe-ring {
+  border-color: #d8b874;
+}
+
+html[data-theme="dark"] .folio-paper-body {
+  background-color: #191815;
+  background-image:
+    radial-gradient(ellipse 92% 70% at 18% 8%, rgba(216, 184, 116, 0.09), transparent 62%),
+    radial-gradient(ellipse 84% 72% at 88% 92%, rgba(140, 45, 25, 0.08), transparent 66%),
+    linear-gradient(180deg, #211f1b 0%, #191815 52%, #141310 100%);
+  border-color: rgba(196, 170, 122, 0.42);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 8px 20px -6px rgba(0, 0, 0, 0.55),
+    0 18px 34px -16px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="dark"] .engraving-linen-mat {
+  background-color: rgba(18, 20, 23, 0.55);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(216, 184, 116, 0.04) 0,
+      rgba(216, 184, 116, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(216, 184, 116, 0.035) 0,
+      rgba(216, 184, 116, 0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  box-shadow:
+    inset 0 1px 4px rgba(0, 0, 0, 0.4),
+    inset 0 -1px 3px rgba(216, 184, 116, 0.06);
+}
+
+html[data-theme="dark"] .engraving-crosshatch-band {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(216, 184, 116, 0.07) 0,
+      rgba(216, 184, 116, 0.07) 0.75px,
+      transparent 0.75px,
+      transparent 4.5px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(216, 184, 116, 0.05) 0,
+      rgba(216, 184, 116, 0.05) 0.75px,
+      transparent 0.75px,
+      transparent 4.5px
+    );
+}
+
+html[data-theme="dark"] .engraving-inner-well {
+  background-color: rgba(25, 24, 21, 0.56);
+  box-shadow:
+    inset 0 0 0 1px rgba(216, 184, 116, 0.14),
+    inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .folio-fold-crease {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.32) 0%,
+    rgba(216, 184, 116, 0.06) 55%,
+    transparent 100%
+  );
+}
+
+html[data-theme="dark"] .folio-spine-stitches {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(216, 184, 116, 0.34) 0,
+    rgba(216, 184, 116, 0.34) 9px,
+    transparent 9px,
+    transparent 17px
+  );
+}
+
+html[data-theme="dark"] .proof-sheet-masthead-rule {
+  border-bottom-color: rgba(216, 184, 116, 0.52);
+  box-shadow:
+    0 2px 0 0 #191815,
+    0 3px 0 0 rgba(196, 170, 122, 0.28);
+}
+
+html[data-theme="dark"] .proof-sheet-perforation {
+  border-top-color: rgba(216, 184, 116, 0.32);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .proof-sheet-scale-track {
+  background-color: #26231e;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(10% - 1px),
+    rgba(216, 184, 116, 0.22) calc(10% - 1px),
+    rgba(216, 184, 116, 0.22) 10%
+  );
+  border-color: rgba(196, 170, 122, 0.38);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .proof-slip-quote {
+  background-color: #23211d;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 23px,
+    rgba(216, 184, 116, 0.08) 23px,
+    rgba(216, 184, 116, 0.08) 24px
+  );
+  border-color: rgba(196, 170, 122, 0.38);
+  box-shadow:
+    inset 0 0 0 2px #23211d,
+    inset 0 0 0 3px rgba(216, 184, 116, 0.16),
+    0 2px 10px -2px rgba(0, 0, 0, 0.45);
+}
+
+/* Keep real PDF scans authentic/un-inverted, framed on a warm dimmed mat */
+html[data-theme="dark"] .proof-plate-mount {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(216, 184, 116, 0.04) 0,
+      rgba(216, 184, 116, 0.04) 0.7px,
+      transparent 0.7px,
+      transparent 5px
+    ) padding-box,
+    linear-gradient(180deg, #27241f 0%, #1e1c18 52%, #181612 100%) padding-box,
+    linear-gradient(180deg, #d8b874 0%, #8e6c32 50%, #5a4320 100%) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(216, 184, 116, 0.2),
+    inset 0 2px 6px rgba(0, 0, 0, 0.42),
+    0 4px 16px -6px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="dark"] .proof-plate-mount img {
+  filter: brightness(0.93) contrast(1.03);
+}
+
+html[data-theme="dark"] .proof-tape-strip {
+  background-color: #201e1a;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(216, 184, 116, 0.05) 0,
+    rgba(216, 184, 116, 0.05) 1px,
+    transparent 1px,
+    transparent 18px
+  );
+  border-color: rgba(196, 170, 122, 0.34);
+  border-top-color: #b38c46;
+  box-shadow: 0 2px 8px -3px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="dark"] .folio-tab-active {
+  background:
+    linear-gradient(180deg, #23211d 0%, #191815 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #6f5427 0deg,
+      #9a773c 65deg,
+      #d8b874 115deg,
+      #fff8e6 132deg,
+      #e6c87e 150deg,
+      #9a773c 198deg,
+      #6f5427 252deg,
+      #9a773c 312deg,
+      #6f5427 360deg
+    ) border-box;
+  color: #f7f1e3;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, 0.14),
+    0 2px 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .folio-tab-inactive {
+  border-color: rgba(196, 170, 122, 0.22);
+  background-color: #121417;
+  color: #b4a994;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.04);
+}
+
+html[data-theme="dark"] .folio-tab-inactive:hover {
+  border-color: rgba(216, 184, 116, 0.42);
+  background-color: #191b1f;
+  color: #f4f0e8;
+}
+
+/* Signature antique-brass orbiting border for featured overlay cards (light + dark) */
+.folio-card-orbit {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(180deg, #fcf5e7 0%, #f5e8cc 58%, #eedcb8 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #8e6c32 0deg,
+      #b38c46 65deg,
+      #d8b874 115deg,
+      #fffcf0 132deg,
+      #e6c87e 150deg,
+      #b38c46 210deg,
+      #5e4624 270deg,
+      #b38c46 322deg,
+      #8e6c32 360deg
+    ) border-box;
+  animation: folio-tab-orbit 11s linear infinite;
+}
+
+html[data-theme="dark"] .folio-card-orbit {
+  background:
+    linear-gradient(180deg, #211f1b 0%, #191815 58%, #141310 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #5a4320 0deg,
+      #8e6c32 65deg,
+      #d8b874 115deg,
+      #fff8e6 132deg,
+      #e6c87e 150deg,
+      #8e6c32 210deg,
+      #3f2f17 270deg,
+      #8e6c32 322deg,
+      #5a4320 360deg
+    ) border-box;
+}
+
+/* Delicate slow brass shimmer for delta summary pill (light + dark) */
+.folio-delta-shimmer {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #fffdf8 0%, #fff8ea 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #b38c46 0deg,
+      #d8b874 90deg,
+      #fffcf0 120deg,
+      #e6c87e 145deg,
+      #b38c46 220deg,
+      #8e6c32 290deg,
+      #b38c46 360deg
+    ) border-box;
+  animation: folio-tab-orbit 8s linear infinite;
+}
+
+html[data-theme="dark"] .folio-delta-shimmer {
+  background:
+    linear-gradient(180deg, #21242b 0%, #181b20 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #6f5427 0deg,
+      #9a773c 90deg,
+      #fff8e6 120deg,
+      #d8b874 145deg,
+      #6f5427 220deg,
+      #4a3719 290deg,
+      #6f5427 360deg
+    ) border-box;
+}
+
+/* Featured LIVE TODAY tier card subtle orbiting brass hairline */
+.folio-tier-orbit {
+  position: relative;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(180deg, #fcf8f0 0%, #f7f1e5 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #c8b38c 0deg,
+      #d8b874 100deg,
+      #fffcf0 122deg,
+      #e6c87e 144deg,
+      #c8b38c 215deg,
+      #a98d59 290deg,
+      #c8b38c 360deg
+    ) border-box;
+  animation: folio-tab-orbit 12s linear infinite;
+}
+
+html[data-theme="dark"] .folio-tier-orbit {
+  background:
+    linear-gradient(180deg, #1b1e23 0%, #16181c 100%) padding-box,
+    conic-gradient(
+      from var(--folio-beam-angle),
+      #4a391d 0deg,
+      #8e6c32 100deg,
+      #fff8e6 122deg,
+      #d8b874 144deg,
+      #4a391d 215deg,
+      #6f5427 290deg,
+      #4a391d 360deg
+    ) border-box;
+}
+
+/* Diagonal specular gleam sweep on primary stamped buttons (hover only) */
+.btn-gleam {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-gleam::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgba(255, 248, 224, 0.28) 48%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 248, 224, 0.16) 54%,
+    transparent 64%
+  );
+  transform: translateX(-65%);
+  transition: transform 620ms var(--ease-editorial-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-gleam:hover::after {
+    transform: translateX(65%);
+  }
+}
+
+/* One-shot brass rim gleam when toggling theme */
+@keyframes theme-rim-gleam {
+  0% {
+    box-shadow: 0 0 0 0 rgba(216, 184, 116, 0.65), inset 0 1px 0 rgba(255, 252, 240, 0.4);
+    border-color: #d8b874;
+  }
+  55% {
+    box-shadow: 0 0 0 5px rgba(216, 184, 116, 0.16), inset 0 1px 0 rgba(255, 252, 240, 0.25);
+    border-color: #e6c87e;
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(216, 184, 116, 0), inset 0 1px 0 rgba(255, 252, 240, 0);
+  }
+}
+
+.theme-toggle-gleam {
+  animation: theme-rim-gleam 780ms var(--ease-editorial-out) forwards;
 }
 
 /* Clean print stylesheet */

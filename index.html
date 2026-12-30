@@ -14,6 +14,24 @@
       content="Claims fly fast in Kenya. Settle them with the official page — 93 primary Kenyan filings, verbatim quotes, and exact #page=N anchors."
     />
     <meta name="theme-color" content="#FBF9F5" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('kr_theme_pref');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E1013' : '#FBF9F5');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { ArrowLeftRight, Minus, Play, Plus, RotateCcw, X } from 'lucide-react';
 import {
   COUNTY_FISCAL_RECORDS,
@@ -28,6 +29,7 @@ interface CountyFiscalAtlasProps {
   onSelectCounty: (code: string) => void;
   canUse3D: boolean;
   isLite: boolean;
+  isDark?: boolean;
   onDialogStateChange: (open: boolean) => void;
 }
 
@@ -41,7 +43,14 @@ function getCountyFill(record: CountyFiscalRecord | undefined): string {
   return '#8C2D19';
 }
 
-function getRateInk(record: CountyFiscalRecord): string {
+function getRateInk(record: CountyFiscalRecord, isDark = false): string {
+  if (isDark) {
+    if (record.oagStatus === 'not_submitted' || record.collectionPct === null) return '#9AA8C7';
+    if (record.collectionPct >= 100) return '#6DB884';
+    if (record.collectionPct >= 80) return '#D8B874';
+    if (record.collectionPct >= 60) return '#D49456';
+    return '#E07A68';
+  }
   if (record.oagStatus === 'not_submitted' || record.collectionPct === null) return '#4D5562';
   if (record.collectionPct >= 100) return '#1F6B45';
   if (record.collectionPct >= 80) return '#6B5218';
@@ -97,6 +106,7 @@ export function CountyFiscalAtlas({
   onSelectCounty,
   canUse3D,
   isLite,
+  isDark = false,
   onDialogStateChange,
 }: CountyFiscalAtlasProps) {
   const [webglFailed, setWebglFailed] = useState(false);
@@ -323,6 +333,7 @@ export function CountyFiscalAtlas({
         heightMetric: 'rate',
         legendFilter,
         focusCamera: false,
+        theme: isDark ? 'dark' : 'light',
       });
     });
 
@@ -334,7 +345,7 @@ export function CountyFiscalAtlas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveMode]);
 
-  // Keep 3D highlights, locked County A, pair arc & legend spotlight in sync
+  // Keep 3D highlights, locked County A, pair arc, legend spotlight & theme in sync
   useEffect(() => {
     const shouldFocus = focusRequestSeq !== lastFocusSeqRef.current;
     lastFocusSeqRef.current = focusRequestSeq;
@@ -346,8 +357,9 @@ export function CountyFiscalAtlas({
       heightMetric: 'rate',
       legendFilter,
       focusCamera: shouldFocus,
+      theme: isDark ? 'dark' : 'light',
     });
-  }, [countyACode, countyBCode, compareArmed, legendFilter, focusRequestSeq]);
+  }, [countyACode, countyBCode, compareArmed, legendFilter, focusRequestSeq, isDark]);
 
   // Esc dismisses overlay / cancels compare / resets selection
   useEffect(() => {
@@ -435,24 +447,24 @@ export function CountyFiscalAtlas({
     <section
       id="county-atlas"
       aria-labelledby="atlas-heading"
-      className="w-full scroll-mt-[72px] border-t border-b border-[#DCD5C9] bg-[#F4F0E8] py-12 sm:py-16 lg:py-20"
+      className="w-full scroll-mt-[72px] border-t border-b border-[var(--border-hairline)] bg-[var(--bg-vellum)] py-12 sm:py-16 lg:py-20"
     >
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
         {/* Editorial header + folded OAG summary & inline color key */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
+            <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--verdict-contradicted-ink)]">
               {copy.atlasEyebrow}
             </p>
             <h2
               id="atlas-heading"
-              className="font-display mt-1.5 text-[1.85rem] leading-[1.08] font-bold tracking-[-0.025em] text-[#0E1013] sm:text-[2.5rem]"
+              className="font-display mt-1.5 text-[1.85rem] leading-[1.08] font-bold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[2.5rem]"
             >
               {copy.atlasHeading}
             </h2>
-            <p className="mt-2 text-[0.98rem] leading-[1.52] text-[#3E434C] sm:text-[1.02rem]">
+            <p className="mt-2 text-[0.98rem] leading-[1.52] text-[var(--ink-secondary)] sm:text-[1.02rem]">
               {copy.atlasSubtitle}{' '}
-              <span className="font-mono-tech text-[0.78rem] text-[#5A4935]">
+              <span className="font-mono-tech text-[0.78rem] text-[#5A4935] dark:text-[#C9BFA8]">
                 {COUNTY_OAG_SUMMARY.fiscalYear} · {COUNTY_OAG_SUMMARY.auditedCounties}/47 audited ·{' '}
                 {formatKesCompact(COUNTY_OAG_SUMMARY.aggregateActualOsrKes)}.
               </span>
@@ -464,7 +476,7 @@ export function CountyFiscalAtlas({
               aria-label={copy.atlasLegendTitle}
               className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5"
             >
-              <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6B5A45]">
+              <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6B5A45] dark:text-[#B4A994]">
                 {copy.atlasLegendTitle}:
               </span>
               {(
@@ -493,15 +505,15 @@ export function CountyFiscalAtlas({
                     }
                     className={`font-mono-tech inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] whitespace-nowrap transition-[color,opacity] duration-150 ${
                       isActive
-                        ? 'font-semibold text-[#161310] underline decoration-[#8C2D19] decoration-2 underline-offset-4'
+                        ? 'font-semibold text-[#161310] dark:text-[#F4F0E8] underline decoration-[#8C2D19] decoration-2 underline-offset-4'
                         : isDimmed
-                          ? 'text-[#5C626E] opacity-50 hover:opacity-100'
-                          : 'text-[#4A3C2C] hover:text-[#161310]'
+                          ? 'text-[var(--ink-muted)] opacity-50 hover:opacity-100'
+                          : 'text-[#4A3C2C] dark:text-[#D9CFB9] hover:text-[#161310] dark:hover:text-[#F4F0E8]'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-[#4A3823]/45"
+                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-[#4A3823]/45 dark:border-[#C4AA7A]/28"
                       style={{
                         background: item.hatch
                           ? 'repeating-linear-gradient(45deg,#C8C0B4,#C8C0B4 2px,#4D5562 2px,#4D5562 3.5px)'
@@ -509,7 +521,7 @@ export function CountyFiscalAtlas({
                       }}
                     />
                     <span>{item.label}</span>
-                    <span className="text-[10px] text-[#6B5A45]">({bucketCounts[item.key]})</span>
+                    <span className="text-[10px] text-[#6B5A45] dark:text-[#B4A994]">({bucketCounts[item.key]})</span>
                   </button>
                 );
               })}
@@ -522,8 +534,8 @@ export function CountyFiscalAtlas({
           ref={mapFrameRef}
           className={`relative mt-5 overflow-hidden rounded-3xl border transition-[border-color,box-shadow] duration-200 ${
             compareArmed
-              ? 'border-[#C89D50] bg-[#EFE9DC]/85 shadow-[0_0_0_1px_rgba(200,157,80,0.28),0_10px_28px_-14px_rgba(72,50,24,0.2)]'
-              : 'border-[#C8B38C]/75 bg-[#EFE9DB]/60 shadow-[0_10px_28px_-16px_rgba(72,50,24,0.18)]'
+              ? 'border-[#C89D50] bg-[#EFE9DC]/85 dark:bg-[#1B1E23]/90 shadow-[0_0_0_1px_rgba(200,157,80,0.28),0_10px_28px_-14px_rgba(72,50,24,0.2)]'
+              : 'border-[#C8B38C]/75 dark:border-[#C4AA7A]/30 bg-[#EFE9DB]/60 dark:bg-[#1B1E23]/75 shadow-[0_10px_28px_-16px_rgba(72,50,24,0.18)]'
           }`}
         >
           {/* In-frame whisper chip when County A is locked & inactive waiting for County B */}
@@ -557,7 +569,7 @@ export function CountyFiscalAtlas({
                 className="folio-tab-active font-mono-tech inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[10.5px] font-semibold"
               >
                 <span>{shortA} vs {shortB}</span>
-                <span className="text-[#8C2D19]">·</span>
+                <span className="text-[var(--verdict-contradicted-ink)]">·</span>
                 <span>{lang === 'sw' ? 'Onyesha' : 'Show stats'}</span>
               </button>
               <button
@@ -576,7 +588,7 @@ export function CountyFiscalAtlas({
             <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1">
               <span
                 aria-hidden="true"
-                className="font-mono-tech hidden h-8 w-8 items-center justify-center rounded-full border border-[#DFD3BC] bg-[#F6F2E9] text-[10px] font-bold text-[#161310] sm:inline-flex"
+                className="font-mono-tech hidden h-8 w-8 items-center justify-center rounded-full border border-[#DFD3BC] dark:border-[#2C313A] bg-[#F6F2E9] dark:bg-[#171A20] text-[10px] font-bold text-[#161310] dark:text-[#F4F0E8] sm:inline-flex"
               >
                 N↑
               </span>
@@ -669,12 +681,12 @@ export function CountyFiscalAtlas({
                       <div
                         className={`font-mono-tech rounded-full border px-2 py-0.5 tracking-[0.02em] whitespace-nowrap shadow-[0_2px_6px_-2px_rgba(14,16,19,0.35)] ${
                           isLockedA
-                            ? 'border-[#8C7556] bg-[#E8DEC8]/90 text-[9.5px] font-semibold text-[#5A4935]'
+                            ? 'border-[#8C7556] bg-[#E8DEC8]/90 dark:bg-[#23211D]/92 text-[9.5px] font-semibold text-[#5A4935] dark:text-[#C9BFA8]'
                             : isCompareA
-                              ? 'border-[#4A3823] bg-[#8C2D19] text-[10px] font-semibold text-[#FDFBF7]'
+                              ? 'border-[#4A3823] dark:border-[#C4AA7A]/45 bg-[#8C2D19] text-[10px] font-semibold text-[#FDFBF7]'
                               : isCompareB
                                 ? 'border-[#0E3F44] bg-[#0A6C74] text-[10px] font-semibold text-[#FDFBF7]'
-                                : 'border-[#4A3823] bg-[#0A6C74] text-[9.5px] font-semibold text-[#FDFBF7]'
+                                : 'border-[#4A3823] dark:border-[#C4AA7A]/45 bg-[#0A6C74] text-[9.5px] font-semibold text-[#FDFBF7]'
                         }`}
                       >
                         <span>
@@ -731,8 +743,8 @@ export function CountyFiscalAtlas({
                     patternUnits="userSpaceOnUse"
                     patternTransform="rotate(45)"
                   >
-                    <rect width="6" height="6" fill="#C8C0B4" />
-                    <line x1="0" y1="0" x2="0" y2="6" stroke="#4D5562" strokeWidth="1.6" />
+                    <rect width="6" height="6" fill={isDark ? '#2B303A' : '#C8C0B4'} />
+                    <line x1="0" y1="0" x2="0" y2="6" stroke={isDark ? '#9AA8C7' : '#4D5562'} strokeWidth="1.6" />
                   </pattern>
                 </defs>
 
@@ -744,9 +756,13 @@ export function CountyFiscalAtlas({
                   const matchesFilter =
                     legendFilter === 'all' || getCountyBucket(rec) === legendFilter;
                   const fill = !matchesFilter
-                    ? '#E7E1D6'
+                    ? isDark
+                      ? '#242830'
+                      : '#E7E1D6'
                     : isLockedA
-                      ? '#CFC2AA'
+                      ? isDark
+                        ? '#4A4133'
+                        : '#CFC2AA'
                       : isA && isComparing
                         ? '#8C2D19'
                         : isB
@@ -763,7 +779,19 @@ export function CountyFiscalAtlas({
                       key={p.code}
                       d={p.d}
                       fill={fill}
-                      stroke={isLockedA ? '#7C613D' : isA || isB ? '#161310' : '#FFFFFF'}
+                      stroke={
+                        isLockedA
+                          ? isDark
+                            ? '#D8B874'
+                            : '#7C613D'
+                          : isA || isB
+                            ? isDark
+                              ? '#F4F0E8'
+                              : '#161310'
+                            : isDark
+                              ? '#121417'
+                              : '#FFFFFF'
+                      }
                       strokeWidth={isA || isB ? 2 : 0.9}
                       strokeDasharray={isLockedA ? '3 2' : undefined}
                       strokeLinejoin="round"
@@ -856,14 +884,14 @@ export function CountyFiscalAtlas({
                 top: popoverAnchor.top,
                 width: popoverAnchor.width,
               }}
-              className="pointer-events-auto absolute z-20 rounded-2xl border border-[#4A3823]/80 bg-[#FBF4E4]/96 p-3.5 text-[#161310] shadow-[0_10px_28px_-8px_rgba(52,36,16,0.34),inset_0_0_0_1px_rgba(255,252,244,0.85)] backdrop-blur-[3px]"
+              className="pointer-events-auto absolute z-20 rounded-2xl border border-[#4A3823]/80 dark:border-[#C4AA7A]/42 bg-[#FBF4E4]/96 dark:bg-[#191815]/96 p-3.5 text-[#161310] dark:text-[#F4F0E8] shadow-[0_10px_28px_-8px_rgba(52,36,16,0.34),inset_0_0_0_1px_rgba(255,252,244,0.85)] backdrop-blur-[3px]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono-tech text-[10px] text-[#6B5A45]">
+                  <p className="font-mono-tech text-[10px] text-[#6B5A45] dark:text-[#B4A994]">
                     {lang === 'sw' ? 'Kaunti' : 'County'} {countyA.code} · {countyA.pageAnchor}
                   </p>
-                  <h3 className="font-display truncate text-[1.18rem] leading-tight font-bold text-[#0E1013]">
+                  <h3 className="font-display truncate text-[1.18rem] leading-tight font-bold text-[var(--ink-primary)]">
                     {countyA.name}
                   </h3>
                 </div>
@@ -878,17 +906,17 @@ export function CountyFiscalAtlas({
               </div>
 
               {countyA.oagStatus === 'not_submitted' ? (
-                <p className="font-mono-tech mt-2 text-[10.5px] leading-snug text-[#4D5562]">
+                <p className="font-mono-tech mt-2 text-[10.5px] leading-snug text-[var(--verdict-silent-ink)]">
                   {copy.atlasNotSubmittedTitle}
                 </p>
               ) : (
-                <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#DFD3BC] pt-2 font-mono-tech">
-                  <span className="text-[12.5px] font-bold text-[#0E1013]">
+                <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-[#DFD3BC] dark:border-[#2C313A] pt-2 font-mono-tech">
+                  <span className="text-[12.5px] font-bold text-[var(--ink-primary)]">
                     {formatKesCompact(countyA.actualOsrKes ?? 0)}
                   </span>
                   <span
                     className="text-[12px] font-semibold"
-                    style={{ color: getRateInk(countyA) }}
+                    style={{ color: getRateInk(countyA, isDark) }}
                   >
                     {countyA.collectionPct?.toFixed(1)}%
                   </span>
@@ -920,16 +948,12 @@ export function CountyFiscalAtlas({
                 role="dialog"
                 aria-modal="false"
                 aria-label={copy.atlasCompareTitle}
-                className="relative w-full max-w-[540px] overflow-hidden rounded-3xl border-[1.5px] border-[#4A3823] p-5 text-[#161310] shadow-[0_18px_46px_-14px_rgba(32,22,10,0.45),0_2px_6px_rgba(52,36,16,0.14)] sm:p-6"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #fcf5e7 0%, #f5e8cc 58%, #eedcb8 100%)',
-                }}
+                className="folio-card-orbit relative w-full max-w-[540px] overflow-hidden rounded-3xl p-5 text-[#161310] dark:text-[#F4F0E8] shadow-[0_18px_46px_-14px_rgba(32,22,10,0.45),0_2px_6px_rgba(52,36,16,0.14)] dark:shadow-[0_20px_52px_-12px_rgba(0,0,0,0.75),0_2px_8px_rgba(0,0,0,0.45)] sm:p-6"
               >
                 {/* Concentric engraved inner hairline matching the hero archival folio */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-[5px] rounded-[19px] border border-[#7C613D]/45"
+                  className="pointer-events-none absolute inset-[5px] rounded-[19px] border border-[#7C613D]/45 dark:border-[#C4AA7A]/28"
                 />
 
                 {/* Minimal top-right close circle only */}
@@ -946,20 +970,20 @@ export function CountyFiscalAtlas({
                   {/* Color-keyed pair names matching the 3D/2D map */}
                   <div className="grid grid-cols-2 gap-4 pr-10">
                     <div className="min-w-0">
-                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45]">
+                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45] dark:text-[#B4A994]">
                         <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#8C2D19]" aria-hidden="true" />
                         <span>County {countyA.code}</span>
                       </p>
-                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[#0E1013] sm:text-[1.55rem]">
+                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[var(--ink-primary)] sm:text-[1.55rem]">
                         {countyA.name}
                       </h3>
                     </div>
                     <div className="min-w-0">
-                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45]">
+                      <p className="font-mono-tech flex items-center gap-1.5 text-[10.5px] text-[#6B5A45] dark:text-[#B4A994]">
                         <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0A6C74]" aria-hidden="true" />
                         <span>County {countyB.code}</span>
                       </p>
-                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[#0E1013] sm:text-[1.55rem]">
+                      <h3 className="font-display mt-0.5 truncate text-[1.35rem] leading-tight font-bold text-[var(--ink-primary)] sm:text-[1.55rem]">
                         {countyB.name}
                       </h3>
                     </div>
@@ -967,20 +991,20 @@ export function CountyFiscalAtlas({
 
                   {/* Highlighted delta banner */}
                   {arcDelta && (
-                    <p className="font-mono-tech mt-3 rounded-full border border-[#D8B874] bg-[#FFFBF2] px-3.5 py-1.5 text-center text-[11px] font-semibold text-[#5A401E] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+                    <p className="folio-delta-shimmer font-mono-tech mt-3 rounded-full px-3.5 py-1.5 text-center text-[11px] font-semibold text-[#5A401E] dark:text-[#E6C87E] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[inset_0_1px_0_rgba(216,184,116,0.14)]">
                       {arcDelta.sentence}
                     </p>
                   )}
 
                   {/* Roomy 4-row side-by-side ledger */}
-                  <div className="mt-3 divide-y divide-[#C8B38C]/65 font-mono-tech text-[12px]">
+                  <div className="mt-3 divide-y divide-[#C8B38C]/65 dark:divide-[#C4AA7A]/22 font-mono-tech text-[12px]">
                     <div className="py-2.5">
-                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45]">
+                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
                         {copy.atlasBudgeted}
                       </p>
                       <div className="grid grid-cols-2 gap-4">
                         {[countyA, countyB].map((c) => (
-                          <span key={c.code} className="font-semibold text-[#0E1013] whitespace-nowrap">
+                          <span key={c.code} className="font-semibold text-[var(--ink-primary)] whitespace-nowrap">
                             {c.budgetedOsrKes !== null ? formatKesCompact(c.budgetedOsrKes) : '—'}
                           </span>
                         ))}
@@ -988,18 +1012,26 @@ export function CountyFiscalAtlas({
                     </div>
 
                     <div className="py-2.5">
-                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45]">
+                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
                         {copy.atlasActual}
                       </p>
                       <div className="grid grid-cols-2 gap-4">
                         {[countyA, countyB].map((c, idx) => (
                           <div key={c.code}>
-                            <span className="font-semibold text-[#0E1013] whitespace-nowrap">
+                            <span className="font-semibold text-[var(--ink-primary)] whitespace-nowrap">
                               {c.actualOsrKes !== null ? formatKesCompact(c.actualOsrKes) : '—'}
                             </span>
-                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full border border-[#7C613D]/35 bg-[#E6D6B5]">
-                              <div
-                                className="h-full rounded-full transition-[width] duration-300"
+                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full border border-[#7C613D]/35 dark:border-[#C4AA7A]/22 bg-[#E6D6B5] dark:bg-[#29251E]">
+                              <m.div
+                                key={`${countyA.code}-${countyB.code}-${c.code}`}
+                                initial={isLite ? false : { scaleX: 0 }}
+                                animate={{ scaleX: 1 }}
+                                transition={{
+                                  duration: isLite ? 0 : 0.48,
+                                  delay: isLite ? 0 : idx * 0.08,
+                                  ease: [0.22, 1, 0.36, 1],
+                                }}
+                                className="h-full origin-left rounded-full"
                                 style={{
                                   width: `${Math.min(100, c.collectionPct ?? 0)}%`,
                                   backgroundColor:
@@ -1017,7 +1049,7 @@ export function CountyFiscalAtlas({
                     </div>
 
                     <div className="py-2.5">
-                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45]">
+                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
                         {copy.atlasShortfallPct}
                       </p>
                       <div className="grid grid-cols-2 gap-4">
@@ -1025,7 +1057,7 @@ export function CountyFiscalAtlas({
                           <span
                             key={c.code}
                             className="text-[13px] font-bold whitespace-nowrap"
-                            style={{ color: getRateInk(c) }}
+                            style={{ color: getRateInk(c, isDark) }}
                           >
                             {c.collectionPct !== null ? `${c.collectionPct.toFixed(1)}%` : '—'}
                           </span>
@@ -1034,12 +1066,12 @@ export function CountyFiscalAtlas({
                     </div>
 
                     <div className="py-2.5">
-                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45]">
+                      <p className="mb-1 text-[10px] uppercase tracking-[0.06em] text-[#6B5A45] dark:text-[#B4A994]">
                         {copy.atlasSourceAnchor}
                       </p>
                       <div className="grid grid-cols-2 gap-4">
                         {[countyA, countyB].map((c) => (
-                          <span key={c.code} className="text-[11px] text-[#4A3C2C]">
+                          <span key={c.code} className="text-[11px] text-[#4A3C2C] dark:text-[#D9CFB9]">
                             OAG FY 2022/23 {c.pageAnchor}
                           </span>
                         ))}
@@ -1053,7 +1085,7 @@ export function CountyFiscalAtlas({
 
           {/* Transient whisper chip only while hovering a county or running the audit wave */}
           {(sweepTick?.active || hoveredRecord) && (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-full border border-[#C8B38C]/80 bg-[#FBF4E4]/94 px-3 py-1 font-mono-tech text-[10.5px] text-[#4A3C2C] shadow-[0_4px_12px_-4px_rgba(52,36,16,0.22)] backdrop-blur-[2px]">
+            <div className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-full border border-[#C8B38C]/80 dark:border-[#C4AA7A]/35 bg-[#FBF4E4]/94 dark:bg-[#191815]/95 px-3 py-1 font-mono-tech text-[10.5px] text-[#4A3C2C] dark:text-[#D9CFB9] shadow-[0_4px_12px_-4px_rgba(52,36,16,0.22)] backdrop-blur-[2px]">
               {sweepTick?.active
                 ? `${lang === 'sw' ? 'Ukaguzi' : 'Audit wave'} · ${sweepTick.revealed}/47 · ${
                     sweepTick.phase === 'exceeded'
@@ -1082,7 +1114,7 @@ export function CountyFiscalAtlas({
         </div>
 
         {/* Quiet source attribution tucked below the map frame */}
-        <p className="font-mono-tech mt-2.5 text-right text-[10px] text-[#6B5A45]">
+        <p className="font-mono-tech mt-2.5 text-right text-[10px] text-[#6B5A45] dark:text-[#B4A994]">
           {KENYA_MAP_ATTRIBUTION} · OAG FY 2022/23
         </p>
       </div>

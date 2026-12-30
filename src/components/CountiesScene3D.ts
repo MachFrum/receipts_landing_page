@@ -60,6 +60,7 @@ export interface CountiesSceneController {
     heightMetric: HeightMetric;
     legendFilter: LegendFilter;
     focusCamera?: boolean;
+    theme?: 'light' | 'dark';
   }) => void;
   replayAuditWave: () => void;
   zoomBy: (factor: number) => void;
@@ -87,6 +88,8 @@ const DEEP_CLAY_HEX = 0x8f301c;
 const UNSUBMITTED_HEX = 0xc9c3b8;
 const SPOTLIGHT_DIM_HEX = 0xcbc4b7;
 const FILTER_MUTED_HEX = 0xe7e1d6;
+const SPOTLIGHT_DIM_DARK_HEX = 0x2c323c;
+const FILTER_MUTED_DARK_HEX = 0x1e2229;
 
 // Balanced sqrt scale reference (Nairobi actual ~10.56B, budgeted ~18.28B)
 const MAX_KES_REF = 10_560_000_000;
@@ -564,6 +567,44 @@ export function mountCountiesScene3D(
     verdigris: new THREE.MeshStandardMaterial({ color: 0x14656c, roughness: 0.28, metalness: 0.35 }),
   };
 
+  let currentTheme: 'light' | 'dark' =
+    typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
+      ? 'dark'
+      : 'light';
+
+  const applySceneTheme = (theme: 'light' | 'dark') => {
+    currentTheme = theme;
+    if (theme === 'dark') {
+      hemi.color.setHex(0xe8e0cf);
+      hemi.groundColor.setHex(0x1b1e23);
+      hemi.intensity = 0.85;
+      keyLight.color.setHex(0xffe6bf);
+      keyLight.intensity = 1.9;
+      rimLight.color.setHex(0x88adc7);
+      rimLight.intensity = 0.95;
+      shadowFloorMat.opacity = 0.46;
+      sharedMaterials.paper.color.setHex(0xd9cfb9);
+      sharedMaterials.inkLine.color.setHex(0x0b0d10);
+      sharedMaterials.inkLine.opacity = 0.72;
+      sharedMaterials.obsidian.color.setHex(0x3a404c);
+    } else {
+      hemi.color.setHex(0xfefcf7);
+      hemi.groundColor.setHex(0xcab89d);
+      hemi.intensity = 1.08;
+      keyLight.color.setHex(0xfff0d6);
+      keyLight.intensity = 2.15;
+      rimLight.color.setHex(0xd9e8f2);
+      rimLight.intensity = 0.72;
+      shadowFloorMat.opacity = 0.22;
+      sharedMaterials.paper.color.setHex(0xfbf7ee);
+      sharedMaterials.inkLine.color.setHex(0x161412);
+      sharedMaterials.inkLine.opacity = 0.55;
+      sharedMaterials.obsidian.color.setHex(0x1c2026);
+    }
+  };
+
+  applySceneTheme(currentTheme);
+
   // Subtle Lake Turkana jade water sliver inside Kenya's northern border
   const turkCoords: Array<[number, number]> = [
     [117, 64],
@@ -1016,21 +1057,21 @@ export function mountCountiesScene3D(
       const fullHeight = getTargetHeightForMetric(entry.record, stateRef.heightMetric);
 
       if (!matchesFilter) {
-        // Legend spotlight: flatten non-matching counties into subtle parchment silhouettes
+        // Legend spotlight: flatten non-matching counties into subtle muted silhouettes
         entry.targetHeight = 0.08;
         entry.targetY = 0;
-        entry.targetColor.setHex(FILTER_MUTED_HEX);
-        entry.edgeMat.color.setHex(0xb8b0a1);
-        entry.edgeMat.opacity = 0.25;
+        entry.targetColor.setHex(currentTheme === 'dark' ? FILTER_MUTED_DARK_HEX : FILTER_MUTED_HEX);
+        entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0x3b424f : 0xb8b0a1);
+        entry.edgeMat.opacity = currentTheme === 'dark' ? 0.35 : 0.25;
         entry.targetEmissive = 0;
       } else {
         entry.targetHeight = fullHeight;
         if (isA && stateRef.compareArmed && !hasComparePair) {
           // Locked County A becomes inactive/recessed so all other 46 counties invite the 2nd pick
           entry.targetHeight = Math.max(0.14, fullHeight * 0.55);
-          entry.targetColor.setHex(0xbfb199);
-          entry.edgeMat.color.setHex(0x6e5d47);
-          entry.edgeMat.opacity = 0.35;
+          entry.targetColor.setHex(currentTheme === 'dark' ? 0x4b4234 : 0xbfb199);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0xd8b874 : 0x6e5d47);
+          entry.edgeMat.opacity = currentTheme === 'dark' ? 0.5 : 0.35;
           entry.targetY = 0;
           entry.targetEmissive = 0;
           haloTarget = entry;
@@ -1038,14 +1079,14 @@ export function mountCountiesScene3D(
           entry.targetColor.setHex(
             isB && hasComparePair ? VERDIGRIS_SELECT_HEX : TERRACOTTA_HEX,
           );
-          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0xf4f0e8 : 0x0e1013);
           entry.edgeMat.opacity = 0.95;
           entry.targetY = 0.34;
           entry.targetEmissive = 0.14;
           if (isA) haloTarget = entry;
         } else if (isSelected) {
           entry.targetColor.setHex(isUnsubmitted ? 0x67778e : VERDIGRIS_SELECT_HEX);
-          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0xf4f0e8 : 0x0e1013);
           entry.edgeMat.opacity = 0.92;
           entry.targetY = 0.28;
           entry.targetEmissive = 0.1;
@@ -1053,22 +1094,22 @@ export function mountCountiesScene3D(
         } else if (isHovered) {
           _tmpColor.setHex(isUnsubmitted ? 0xe3dfd7 : entry.baseColor).offsetHSL(0, 0.06, 0.1);
           entry.targetColor.copy(_tmpColor);
-          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0xf4f0e8 : 0x0e1013);
           entry.edgeMat.opacity = 0.85;
           entry.targetY = 0.18;
           entry.targetEmissive = 0.06;
         } else if ((focusModeActive || hasComparePair) && !isFiltering) {
-          _tmpColor.setHex(isUnsubmitted ? 0xc2bcb0 : entry.baseColor);
-          _targetColor.setHex(SPOTLIGHT_DIM_HEX);
+          _tmpColor.setHex(isUnsubmitted ? (currentTheme === 'dark' ? 0x4b515c : 0xc2bcb0) : entry.baseColor);
+          _targetColor.setHex(currentTheme === 'dark' ? SPOTLIGHT_DIM_DARK_HEX : SPOTLIGHT_DIM_HEX);
           entry.targetColor.copy(_tmpColor).lerp(_targetColor, 0.56);
-          entry.edgeMat.color.setHex(0x5b5142);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0x161920 : 0x5b5142);
           entry.edgeMat.opacity = 0.28;
           entry.targetY = 0;
           entry.targetEmissive = 0;
         } else {
-          entry.targetColor.setHex(isUnsubmitted ? 0xffffff : entry.baseColor);
-          entry.edgeMat.color.setHex(0x3b3123);
-          entry.edgeMat.opacity = isFiltering ? 0.82 : 0.44;
+          entry.targetColor.setHex(isUnsubmitted ? (currentTheme === 'dark' ? 0x8f97a3 : 0xffffff) : entry.baseColor);
+          entry.edgeMat.color.setHex(currentTheme === 'dark' ? 0x0e1013 : 0x3b3123);
+          entry.edgeMat.opacity = isFiltering ? 0.82 : currentTheme === 'dark' ? 0.58 : 0.44;
           entry.targetY = isFiltering ? 0.14 : 0;
           entry.targetEmissive = 0;
         }
@@ -1589,6 +1630,9 @@ export function mountCountiesScene3D(
       const prevB = stateRef.compareB;
       const prevMetric = stateRef.heightMetric;
       const prevFilter = stateRef.legendFilter;
+      if (next.theme && next.theme !== currentTheme) {
+        applySceneTheme(next.theme);
+      }
       stateRef = {
         selectedCode: next.selectedCode,
         compareA: next.compareA,
