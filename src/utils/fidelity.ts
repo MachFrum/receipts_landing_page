@@ -9,6 +9,50 @@ interface NetworkConnection {
   removeEventListener?: (type: string, listener: () => void) => void;
 }
 
+const DISABLE_3D_SESSION_KEY = 'kr_disable_3d';
+const SOFTWARE_GL_RE = /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Microsoft Basic/i;
+
+function is3DDisabledForSession(): boolean {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DISABLE_3D_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function mark3DRuntimeFallback(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DISABLE_3D_SESSION_KEY, '1');
+    }
+  } catch {
+    // Ignore storage errors in restricted/private contexts
+  }
+}
+
+function probeWebGl2Hardware(): { hasWebGl2: boolean; isSoftwareGl: boolean } {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2');
+    if (!gl) return { hasWebGl2: false, isSoftwareGl: false };
+    let gpu = '';
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      gpu = String(gl.getParameter(param) ?? '');
+    } catch {
+      gpu = '';
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return {
+      hasWebGl2: true,
+      isSoftwareGl: Boolean(gpu) && SOFTWARE_GL_RE.test(gpu),
+    };
+  } catch {
+    return { hasWebGl2: false, isSoftwareGl: false };
+  }
+}
+
 export function detectFidelityTier(): FidelityTier {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return 'standard';
@@ -26,20 +70,19 @@ export function detectFidelityTier(): FidelityTier {
     return 'lite';
   }
 
+  if (is3DDisabledForSession()) {
+    return 'standard';
+  }
+
   const deviceMem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const hasGoodRam = typeof deviceMem !== 'number' || deviceMem >= 4;
 
-  let hasWebGl2 = false;
-  try {
-    const probe = document.createElement('canvas');
-    const gl = probe.getContext('webgl2');
-    hasWebGl2 = Boolean(gl);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  } catch {
-    hasWebGl2 = false;
-  }
+  const cpuCores = navigator.hardwareConcurrency;
+  const hasEnoughCores = typeof cpuCores !== 'number' || cpuCores >= 4;
 
-  if (hasWebGl2 && hasGoodRam) {
+  const { hasWebGl2, isSoftwareGl } = probeWebGl2Hardware();
+
+  if (hasWebGl2 && !isSoftwareGl && hasGoodRam && hasEnoughCores) {
     return 'rich';
   }
   return 'standard';

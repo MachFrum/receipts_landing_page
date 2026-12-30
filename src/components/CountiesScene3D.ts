@@ -35,11 +35,19 @@ export interface ProjectedPin {
   visible: boolean;
 }
 
+export interface ProjectedArcPeak {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
 export interface CountiesSceneCallbacks {
-  onSelectCounty: (code: string) => void;
+  onSelectCounty: (code: string | null, shiftKey?: boolean) => void;
   onHoverCounty: (code: string | null) => void;
   onContextLost: () => void;
+  onPerformanceFallback?: () => void;
   onProjectedPins?: (pins: ProjectedPin[]) => void;
+  onProjectedArcPeak?: (peak: ProjectedArcPeak | null) => void;
   onAuditSweepTick?: (tick: AuditSweepTick) => void;
 }
 
@@ -1017,8 +1025,19 @@ export function mountCountiesScene3D(
         entry.targetEmissive = 0;
       } else {
         entry.targetHeight = fullHeight;
-        if (isA || isB) {
-          entry.targetColor.setHex(TERRACOTTA_HEX);
+        if (isA && stateRef.compareArmed && !hasComparePair) {
+          // Locked County A becomes inactive/recessed so all other 46 counties invite the 2nd pick
+          entry.targetHeight = Math.max(0.14, fullHeight * 0.55);
+          entry.targetColor.setHex(0xbfb199);
+          entry.edgeMat.color.setHex(0x6e5d47);
+          entry.edgeMat.opacity = 0.35;
+          entry.targetY = 0;
+          entry.targetEmissive = 0;
+          haloTarget = entry;
+        } else if (isA || isB) {
+          entry.targetColor.setHex(
+            isB && hasComparePair ? VERDIGRIS_SELECT_HEX : TERRACOTTA_HEX,
+          );
           entry.edgeMat.color.setHex(0x0e1013);
           entry.edgeMat.opacity = 0.95;
           entry.targetY = 0.34;
@@ -1038,7 +1057,7 @@ export function mountCountiesScene3D(
           entry.edgeMat.opacity = 0.85;
           entry.targetY = 0.18;
           entry.targetEmissive = 0.06;
-        } else if (hasFocus && !isFiltering) {
+        } else if ((focusModeActive || hasComparePair) && !isFiltering) {
           _tmpColor.setHex(isUnsubmitted ? 0xc2bcb0 : entry.baseColor);
           _targetColor.setHex(SPOTLIGHT_DIM_HEX);
           entry.targetColor.copy(_tmpColor).lerp(_targetColor, 0.56);
@@ -1117,68 +1136,94 @@ export function mountCountiesScene3D(
   };
 
   let lastPinSignature = '';
+  let lastArcPeakSignature = '';
   const emitProjectedPins = () => {
-    if (!callbacks.onProjectedPins) return;
+    if (!callbacks.onProjectedPins && !callbacks.onProjectedArcPeak) return;
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     if (w < 10 || h < 10) return;
 
-    const candidates: Array<{ code: string; role: ProjectedPin['role'] }> = [];
-    if (stateRef.compareA) candidates.push({ code: stateRef.compareA, role: 'compareA' });
-    if (stateRef.compareB && stateRef.compareB !== stateRef.compareA) {
-      candidates.push({ code: stateRef.compareB, role: 'compareB' });
-    }
-    if (
-      stateRef.selectedCode &&
-      stateRef.selectedCode !== stateRef.compareA &&
-      stateRef.selectedCode !== stateRef.compareB
-    ) {
-      candidates.push({ code: stateRef.selectedCode, role: 'selected' });
-    }
-    if (
-      hoveredCode &&
-      hoveredCode !== stateRef.selectedCode &&
-      hoveredCode !== stateRef.compareA &&
-      hoveredCode !== stateRef.compareB
-    ) {
-      candidates.push({ code: hoveredCode, role: 'hovered' });
+    if (callbacks.onProjectedPins) {
+      const candidates: Array<{ code: string; role: ProjectedPin['role'] }> = [];
+      if (stateRef.compareA) candidates.push({ code: stateRef.compareA, role: 'compareA' });
+      if (stateRef.compareB && stateRef.compareB !== stateRef.compareA) {
+        candidates.push({ code: stateRef.compareB, role: 'compareB' });
+      }
+      if (
+        stateRef.selectedCode &&
+        stateRef.selectedCode !== stateRef.compareA &&
+        stateRef.selectedCode !== stateRef.compareB
+      ) {
+        candidates.push({ code: stateRef.selectedCode, role: 'selected' });
+      }
+      if (
+        hoveredCode &&
+        hoveredCode !== stateRef.selectedCode &&
+        hoveredCode !== stateRef.compareA &&
+        hoveredCode !== stateRef.compareB
+      ) {
+        candidates.push({ code: hoveredCode, role: 'hovered' });
+      }
+
+      const pins: ProjectedPin[] = [];
+      for (const c of candidates) {
+        const entry = counties.get(c.code);
+        if (!entry) continue;
+        if (stateRef.legendFilter !== 'all' && entry.bucket !== stateRef.legendFilter) continue;
+        const [wx, wz] = toWorldXZ(entry.pathMeta.cx, entry.pathMeta.cy);
+        const isFlagship = FLAGSHIP_CODES.has(c.code);
+        const topRef =
+          entry.currentHeight +
+          (entry.landmark
+            ? (isFlagship ? 0.8 : 0.56) * Math.max(0.6, entry.landmarkScale)
+            : 0.24);
+        const liftY = entry.currentY + topRef;
+        _projVec.set(wx, liftY, wz).project(camera);
+        const visible =
+          _projVec.z >= -1 &&
+          _projVec.z <= 1 &&
+          Math.abs(_projVec.x) <= 0.96 &&
+          Math.abs(_projVec.y) <= 0.94;
+        const px = Math.round(((_projVec.x + 1) / 2) * w);
+        const py = Math.round(((-_projVec.y + 1) / 2) * h);
+        const padX = Math.min(72, w * 0.18);
+        pins.push({
+          code: c.code,
+          role: c.role,
+          x: Math.round(Math.max(padX, Math.min(w - padX, px))),
+          y: Math.round(Math.max(46, Math.min(h - 14, py))),
+          visible,
+        });
+      }
+
+      const sig = pins.map((p) => `${p.code}:${p.role}:${p.x}:${p.y}:${p.visible}`).join('|');
+      if (sig !== lastPinSignature) {
+        lastPinSignature = sig;
+        callbacks.onProjectedPins(pins);
+      }
     }
 
-    const pins: ProjectedPin[] = [];
-    for (const c of candidates) {
-      const entry = counties.get(c.code);
-      if (!entry) continue;
-      if (stateRef.legendFilter !== 'all' && entry.bucket !== stateRef.legendFilter) continue;
-      const [wx, wz] = toWorldXZ(entry.pathMeta.cx, entry.pathMeta.cy);
-      const isFlagship = FLAGSHIP_CODES.has(c.code);
-      const topRef =
-        entry.currentHeight +
-        (entry.landmark
-          ? (isFlagship ? 0.8 : 0.56) * Math.max(0.6, entry.landmarkScale)
-          : 0.24);
-      const liftY = entry.currentY + topRef;
-      _projVec.set(wx, liftY, wz).project(camera);
-      const visible =
-        _projVec.z >= -1 &&
-        _projVec.z <= 1 &&
-        Math.abs(_projVec.x) <= 0.96 &&
-        Math.abs(_projVec.y) <= 0.94;
-      const px = Math.round(((_projVec.x + 1) / 2) * w);
-      const py = Math.round(((-_projVec.y + 1) / 2) * h);
-      const padX = Math.min(72, w * 0.18);
-      pins.push({
-        code: c.code,
-        role: c.role,
-        x: Math.round(Math.max(padX, Math.min(w - padX, px))),
-        y: Math.round(Math.max(46, Math.min(h - 14, py))),
-        visible,
-      });
-    }
-
-    const sig = pins.map((p) => `${p.code}:${p.role}:${p.x}:${p.y}:${p.visible}`).join('|');
-    if (sig !== lastPinSignature) {
-      lastPinSignature = sig;
-      callbacks.onProjectedPins(pins);
+    if (callbacks.onProjectedArcPeak) {
+      if (compareCurve && stateRef.compareA && stateRef.compareB && stateRef.compareA !== stateRef.compareB) {
+        compareCurve.getPoint(0.5, _midVec);
+        _projVec.copy(_midVec).project(camera);
+        const visible =
+          _projVec.z >= -1 &&
+          _projVec.z <= 1 &&
+          Math.abs(_projVec.x) <= 0.95 &&
+          Math.abs(_projVec.y) <= 0.92;
+        const padX = Math.min(82, w * 0.2);
+        const px = Math.round(Math.max(padX, Math.min(w - padX, ((_projVec.x + 1) / 2) * w)));
+        const py = Math.round(Math.max(52, Math.min(h - 24, ((-_projVec.y + 1) / 2) * h)));
+        const arcPeakSig = `${px}:${py}:${visible}`;
+        if (arcPeakSig !== lastArcPeakSignature) {
+          lastArcPeakSignature = arcPeakSig;
+          callbacks.onProjectedArcPeak({ x: px, y: py, visible });
+        }
+      } else if (lastArcPeakSignature !== 'none') {
+        lastArcPeakSignature = 'none';
+        callbacks.onProjectedArcPeak(null);
+      }
     }
   };
 
@@ -1188,6 +1233,13 @@ export function mountCountiesScene3D(
   let renderBusy = false;
   let renderDirty = false;
   let lastTime = performance.now();
+  let perfCheckDone = false;
+  let prevActiveFrameAt: number | null = null;
+  let warmupFramesSkipped = 0;
+  let perfSampleCount = 0;
+  let perfTotalFrameMs = 0;
+  let perfTotalRenderMs = 0;
+  let severeStallCount = 0;
 
   const afterDraw = (cb: () => void) => {
     const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -1395,8 +1447,47 @@ export function mountCountiesScene3D(
       }
 
       camera.lookAt(currentTarget);
+      const renderStart = performance.now();
       renderer.render(scene, camera);
+      const renderMs = performance.now() - renderStart;
       emitProjectedPins();
+
+      // Live performance watchdog: samples active animation frames after shader warmup
+      if (!perfCheckDone && callbacks.onPerformanceFallback && inViewport && !document.hidden) {
+        if (prevActiveFrameAt !== null) {
+          const frameGapMs = now - prevActiveFrameAt;
+          if (frameGapMs > 0 && frameGapMs < 1500) {
+            warmupFramesSkipped += 1;
+            if (warmupFramesSkipped > 4) {
+              if (renderMs > 120) {
+                severeStallCount += 1;
+                if (severeStallCount >= 3) {
+                  perfCheckDone = true;
+                  callbacks.onPerformanceFallback();
+                  return;
+                }
+              } else {
+                severeStallCount = 0;
+              }
+              if (frameGapMs < 500) {
+                perfSampleCount += 1;
+                perfTotalFrameMs += frameGapMs;
+                perfTotalRenderMs += renderMs;
+                if (perfSampleCount >= 24) {
+                  const avgFrameMs = perfTotalFrameMs / perfSampleCount;
+                  const avgRenderMs = perfTotalRenderMs / perfSampleCount;
+                  perfCheckDone = true;
+                  if (avgFrameMs > 44 || avgRenderMs > 28) {
+                    callbacks.onPerformanceFallback();
+                    return;
+                  }
+                }
+              }
+            }
+          }
+        }
+        prevActiveFrameAt = stillMoving || renderDirty ? now : null;
+      }
 
       const finish = () => {
         if (inViewport && (renderDirty || stillMoving)) {
@@ -1476,7 +1567,7 @@ export function mountCountiesScene3D(
     pointerDownPos = null;
     if (dist > 10) return;
     const hit = getHitCode(e.clientX, e.clientY);
-    if (hit) callbacks.onSelectCounty(hit);
+    callbacks.onSelectCounty(hit, e.shiftKey);
   };
 
   renderer.domElement.addEventListener('pointermove', onPointerMove);

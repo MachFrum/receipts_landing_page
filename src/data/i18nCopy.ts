@@ -238,7 +238,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     atlasEyebrow: '02 · 47 COUNTIES',
     atlasHeading: 'Follow every county shilling.',
     atlasSubtitle:
-      'Audited FY 2022/23 own-source revenue from the Office of the Auditor-General. Select any county on the relief plinth or A–Z menu to inspect and compare.',
+      'Audited FY 2022/23 own-source revenue from the Office of the Auditor-General. Tap any county to inspect and compare; tap again or outside to reset.',
     atlasQuickCompare: 'Try: Nairobi vs. Mombasa →',
     atlasSelectPlaceholder: 'Select county (A–Z) ▾',
     atlasToggle2D: '2D Map',
@@ -441,7 +441,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     atlasEyebrow: '02 · KAUNTI 47',
     atlasHeading: 'Fuata kila shilingi ya kaunti.',
     atlasSubtitle:
-      'Mapato ya ndani yaliyokaguliwa FY 2022/23 kutoka Ofisi ya Mkaguzi Mkuu (OAG). Chagua kaunti kwenye ramani ya 3D au orodha ya A–Z kukagua na kulinganisha.',
+      'Mapato ya ndani yaliyokaguliwa FY 2022/23 kutoka Ofisi ya Mkaguzi Mkuu (OAG). Gusa kaunti kukagua na kulinganisha; gusa tena au nje kuweka upya.',
     atlasQuickCompare: 'Jaribu: Nairobi vs. Mombasa →',
     atlasSelectPlaceholder: 'Chagua kaunti (A–Z) ▾',
     atlasToggle2D: 'Ramani 2D',
