@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, Copy, RotateCcw, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, Minus, Play, Plus, RotateCcw, X } from 'lucide-react';
 import {
   COUNTY_FISCAL_RECORDS,
   COUNTY_OAG_SUMMARY,
@@ -12,7 +12,13 @@ import {
   KENYA_MAP_VIEWBOX,
 } from '../data/kenyaMapPaths';
 import { formatKes, formatKesCompact } from '../utils/civicMath';
-import type { CountiesSceneController, ProjectedPin } from './CountiesScene3D';
+import type {
+  AuditSweepTick,
+  CountiesSceneController,
+  HeightMetric,
+  LegendFilter,
+  ProjectedPin,
+} from './CountiesScene3D';
 
 interface CountyFiscalAtlasProps {
   copy: UiCopy;
@@ -42,6 +48,16 @@ function getRateInk(record: CountyFiscalRecord): string {
   return '#8C2D19';
 }
 
+function getCountyBucket(record: CountyFiscalRecord | undefined): Exclude<LegendFilter, 'all'> {
+  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
+    return 'not_submitted';
+  }
+  if (record.collectionPct >= 100) return 'exceeded';
+  if (record.collectionPct >= 80) return 'mid_high';
+  if (record.collectionPct >= 60) return 'mid_low';
+  return 'deep';
+}
+
 export function CountyFiscalAtlas({
   copy,
   lang,
@@ -63,10 +79,16 @@ export function CountyFiscalAtlas({
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [projectedPins, setProjectedPins] = useState<ProjectedPin[]>([]);
   const [copiedCmp, setCopiedCmp] = useState(false);
+  const [focusRequestSeq, setFocusRequestSeq] = useState(0);
+  const [heightMetric, setHeightMetric] = useState<HeightMetric>('rate');
+  const [legendFilter, setLegendFilter] = useState<LegendFilter>('all');
+  const [sweepTick, setSweepTick] = useState<AuditSweepTick | null>(null);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const sceneCtrlRef = useRef<CountiesSceneController | null>(null);
   const compareDialogRef = useRef<HTMLDialogElement | null>(null);
+  const compareOpenTimerRef = useRef<number | null>(null);
+  const lastFocusSeqRef = useRef(0);
 
   const recordByCode = useMemo(() => {
     const m = new Map<string, CountyFiscalRecord>();
@@ -78,6 +100,20 @@ export function CountyFiscalAtlas({
     () => [...COUNTY_FISCAL_RECORDS].sort((a, b) => a.name.localeCompare(b.name)),
     [],
   );
+
+  const bucketCounts = useMemo(() => {
+    const counts: Record<Exclude<LegendFilter, 'all'>, number> = {
+      exceeded: 0,
+      mid_high: 0,
+      mid_low: 0,
+      deep: 0,
+      not_submitted: 0,
+    };
+    for (const r of COUNTY_FISCAL_RECORDS) {
+      counts[getCountyBucket(r)] += 1;
+    }
+    return counts;
+  }, []);
 
   // Sync external county selection (e.g., from Claim Desk routing)
   useEffect(() => {
@@ -103,6 +139,15 @@ export function CountyFiscalAtlas({
   useEffect(() => {
     onDialogStateChange(comparePhase === 'COMPARE_MODAL_OPEN');
   }, [comparePhase, onDialogStateChange]);
+
+  // Clean up pending compare reveal timer on unmount
+  useEffect(() => {
+    return () => {
+      if (compareOpenTimerRef.current !== null) {
+        window.clearTimeout(compareOpenTimerRef.current);
+      }
+    };
+  }, []);
 
   // Open / close native compare <dialog>
   useEffect(() => {
@@ -137,6 +182,7 @@ export function CountyFiscalAtlas({
           onSelectCounty: (code) => handleCountyTap(code),
           onHoverCounty: (code) => setHoveredCode(code),
           onProjectedPins: (pins) => setProjectedPins(pins),
+          onAuditSweepTick: (tick) => setSweepTick(tick.active ? tick : null),
           onContextLost: () => {
             setWebglFailed(true);
             setMapMode('2d');
@@ -146,11 +192,16 @@ export function CountyFiscalAtlas({
       sceneCtrlRef.current.updateState({
         selectedCode: countyACode,
         compareA:
-          comparePhase === 'COMPARE_ARMED' || comparePhase === 'COMPARE_MODAL_OPEN'
+          comparePhase === 'COMPARE_ARMED' ||
+          comparePhase === 'COMPARE_MODAL_OPEN' ||
+          Boolean(countyBCode)
             ? countyACode
             : null,
-        compareB: comparePhase === 'COMPARE_MODAL_OPEN' ? countyBCode : null,
+        compareB: countyBCode,
         compareArmed: comparePhase === 'COMPARE_ARMED',
+        heightMetric,
+        legendFilter,
+        focusCamera: false,
       });
     });
 
@@ -162,18 +213,25 @@ export function CountyFiscalAtlas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveMode]);
 
-  // Keep 3D highlights & comparison arc in sync without rebuilding canvas
+  // Keep 3D highlights, spotlight dimming, height metric, legend filter & caliper bridge in sync
   useEffect(() => {
+    const shouldFocus = focusRequestSeq !== lastFocusSeqRef.current;
+    lastFocusSeqRef.current = focusRequestSeq;
     sceneCtrlRef.current?.updateState({
       selectedCode: countyACode,
       compareA:
-        comparePhase === 'COMPARE_ARMED' || comparePhase === 'COMPARE_MODAL_OPEN'
+        comparePhase === 'COMPARE_ARMED' ||
+        comparePhase === 'COMPARE_MODAL_OPEN' ||
+        Boolean(countyBCode)
           ? countyACode
           : null,
-      compareB: comparePhase === 'COMPARE_MODAL_OPEN' ? countyBCode : null,
+      compareB: countyBCode,
       compareArmed: comparePhase === 'COMPARE_ARMED',
+      heightMetric,
+      legendFilter,
+      focusCamera: shouldFocus,
     });
-  }, [countyACode, countyBCode, comparePhase]);
+  }, [countyACode, countyBCode, comparePhase, heightMetric, legendFilter, focusRequestSeq]);
 
   // Allow Esc to cancel COMPARE_ARMED
   useEffect(() => {
@@ -185,14 +243,37 @@ export function CountyFiscalAtlas({
     return () => window.removeEventListener('keydown', onKey);
   }, [comparePhase]);
 
+  function openCompareWithCinematicDelay() {
+    if (compareOpenTimerRef.current !== null) {
+      window.clearTimeout(compareOpenTimerRef.current);
+      compareOpenTimerRef.current = null;
+    }
+    if (effectiveMode === '3d') {
+      // Let camera framing + caliper arc sweep play before revealing the compact table
+      compareOpenTimerRef.current = window.setTimeout(() => {
+        compareOpenTimerRef.current = null;
+        setComparePhase('COMPARE_MODAL_OPEN');
+      }, 680);
+    } else {
+      setComparePhase('COMPARE_MODAL_OPEN');
+    }
+  }
+
   function handleCountyTap(code: string) {
     if (comparePhase === 'COMPARE_ARMED') {
       if (code === countyACode) return;
       setCountyBCode(code);
-      setComparePhase('COMPARE_MODAL_OPEN');
+      setFocusRequestSeq((n) => n + 1);
+      openCompareWithCinematicDelay();
       return;
     }
+    if (compareOpenTimerRef.current !== null) {
+      window.clearTimeout(compareOpenTimerRef.current);
+      compareOpenTimerRef.current = null;
+    }
+    setCountyBCode(null);
     setCountyACode(code);
+    setFocusRequestSeq((n) => n + 1);
     onSelectCounty(code);
     setComparePhase('COUNTY_A_OPEN');
   }
@@ -200,7 +281,8 @@ export function CountyFiscalAtlas({
   const handleQuickCompare = () => {
     setCountyACode('047'); // Nairobi City
     setCountyBCode('001'); // Mombasa
-    setComparePhase('COMPARE_MODAL_OPEN');
+    setFocusRequestSeq((n) => n + 1);
+    openCompareWithCinematicDelay();
   };
 
   const handleCopyComparison = async () => {
@@ -315,99 +397,196 @@ export function CountyFiscalAtlas({
           </div>
         )}
 
-        {/* Choropleth Legend + Summary */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD5C9] pb-3.5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="font-mono-tech text-[11px] font-semibold text-[#0E1013]">
+        {/* Interactive Legend Spotlight Filters + Rate % / KES Height Toggle */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#DCD5C9] pb-3.5">
+          <div
+            role="group"
+            aria-label={copy.atlasLegendTitle}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span className="font-mono-tech mr-0.5 text-[11px] font-semibold text-[#0E1013]">
               {copy.atlasLegendTitle}:
             </span>
-            {[
-              { label: copy.atlasLegendExceeded, color: '#2C6B49', hatch: false },
-              { label: copy.atlasLegendMidHigh, color: '#E3D2B6', hatch: false },
-              { label: copy.atlasLegendMidLow, color: '#B87A3D', hatch: false },
-              { label: copy.atlasLegendDeep, color: '#8C2D19', hatch: false },
-              { label: copy.atlasLegendNotSubmitted, color: '#4D5562', hatch: true },
-            ].map((item) => (
-              <span
-                key={item.label}
-                className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] text-[#3E434C]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-3 w-3 rounded-full border border-[#0E1013]/40"
-                  style={{
-                    background: item.hatch
-                      ? 'repeating-linear-gradient(45deg,#C8C0B4,#C8C0B4 2px,#4D5562 2px,#4D5562 3.5px)'
-                      : item.color,
-                  }}
-                />
-                <span>{item.label}</span>
-              </span>
-            ))}
+            {(
+              [
+                { key: 'exceeded', label: copy.atlasLegendExceeded, color: '#2C6B49', hatch: false },
+                { key: 'mid_high', label: copy.atlasLegendMidHigh, color: '#E3D2B6', hatch: false },
+                { key: 'mid_low', label: copy.atlasLegendMidLow, color: '#B87A3D', hatch: false },
+                { key: 'deep', label: copy.atlasLegendDeep, color: '#8C2D19', hatch: false },
+                {
+                  key: 'not_submitted',
+                  label: copy.atlasLegendNotSubmitted,
+                  color: '#4D5562',
+                  hatch: true,
+                },
+              ] as const
+            ).map((item) => {
+              const isActive = legendFilter === item.key;
+              const isDimmed = legendFilter !== 'all' && !isActive;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    setLegendFilter((cur) => (cur === item.key ? 'all' : item.key))
+                  }
+                  className={`font-mono-tech inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] whitespace-nowrap transition-[color,background-color,border-color,opacity,box-shadow] duration-150 ${
+                    isActive
+                      ? 'border-[#0E1013] bg-[#FBF9F5] font-semibold text-[#0E1013] shadow-[0_1px_0_rgba(14,16,19,0.22)]'
+                      : isDimmed
+                        ? 'border-transparent bg-transparent text-[#5C626E] opacity-55 hover:border-[#DCD5C9] hover:bg-[#FBF9F5]/70 hover:opacity-100'
+                        : 'border-[#DCD5C9]/80 bg-[#FBF9F5]/65 text-[#3E434C] hover:border-[#8F8573] hover:text-[#0E1013]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-[#0E1013]/40"
+                    style={{
+                      background: item.hatch
+                        ? 'repeating-linear-gradient(45deg,#C8C0B4,#C8C0B4 2px,#4D5562 2px,#4D5562 3.5px)'
+                        : item.color,
+                    }}
+                  />
+                  <span>{item.label}</span>
+                  <span className="text-[10px] text-[#6B5A45]">({bucketCounts[item.key]})</span>
+                </button>
+              );
+            })}
           </div>
-          <span className="font-mono-tech text-[11px] text-[#5C626E]">
-            {COUNTY_OAG_SUMMARY.fiscalYear} · {COUNTY_OAG_SUMMARY.auditedCounties}/47 audited ·{' '}
-            {formatKesCompact(COUNTY_OAG_SUMMARY.aggregateActualOsrKes)}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {effectiveMode === '3d' && (
+              <div
+                role="group"
+                aria-label={lang === 'sw' ? 'Kipimo cha urefu' : 'Column height metric'}
+                className="inline-flex rounded-full border border-[#DFD3BC] bg-[#F6F2E9] p-0.5"
+              >
+                {(
+                  [
+                    { key: 'rate', label: 'Rate %' },
+                    { key: 'kes', label: 'KES' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={heightMetric === opt.key}
+                    onClick={() => setHeightMetric(opt.key)}
+                    className={`font-mono-tech min-h-[28px] cursor-pointer rounded-full px-2.5 text-[10.5px] font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 ${
+                      heightMetric === opt.key
+                        ? 'folio-tab-active'
+                        : 'text-[#6B5A45] hover:text-[#161310]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="font-mono-tech hidden text-[10.5px] text-[#5C626E] sm:inline">
+              {COUNTY_OAG_SUMMARY.fiscalYear} · {COUNTY_OAG_SUMMARY.auditedCounties}/47 audited ·{' '}
+              {formatKesCompact(COUNTY_OAG_SUMMARY.aggregateActualOsrKes)}
+            </span>
+          </div>
         </div>
 
-        {/* Main Atlas Split: 8 cols Stage (3D Relief Plinth OR 2D SVG) | 4 cols Active County Dossier */}
-        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Main Atlas Split: 8 cols Stage (3D Relief Map OR 2D SVG) | 4 cols Active County Dossier */}
+        <div className="mt-4 grid grid-cols-1 gap-6 sm:mt-7 sm:gap-8 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-8">
-            <div className="relative overflow-hidden rounded-3xl border border-[#DCD5C9] bg-[#F4F0E8]">
+            <div
+              className={`relative overflow-hidden ${
+                effectiveMode === '3d'
+                  ? 'bg-transparent'
+                  : 'rounded-3xl border border-[#DCD5C9] bg-[#F4F0E8]'
+              }`}
+            >
               {effectiveMode === '3d' ? (
-                <div className="relative h-[460px] w-full overflow-hidden sm:h-[520px]">
+                <div className="relative h-[380px] w-full overflow-visible touch-pan-y sm:h-[520px]">
                   <div
                     ref={canvasMountRef}
                     aria-label="Interactive 3D extruded relief map of Kenya's 47 counties"
-                    className="h-full w-full"
+                    className="h-full w-full touch-pan-y"
                   />
 
-                  {/* Crisp flat projected HTML callouts anchoring selected/compared/hovered small counties */}
+                  {/* Compact callout tags only for active/compared peaks (readout strip below handles hover) */}
                   <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     {projectedPins.map((pin) => {
-                      if (!pin.visible) return null;
+                      if (!pin.visible || pin.role === 'hovered') return null;
                       const rec = recordByCode.get(pin.code);
                       if (!rec) return null;
                       const isCompare = pin.role === 'compareA' || pin.role === 'compareB';
-                      const isSelected = pin.role === 'selected';
+                      const shortName = rec.name.replace(' City', '');
                       return (
                         <div
                           key={`${pin.code}-${pin.role}`}
-                          className={`font-mono-tech absolute -translate-x-1/2 -translate-y-full rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.04em] whitespace-nowrap transition-opacity duration-150 ${
-                            isCompare
-                              ? 'border-[#0E1013] bg-[#8C2D19] text-[#FDFBF7]'
-                              : isSelected
-                                ? 'border-[#0E1013] bg-[#0A6C74] text-[#FDFBF7]'
-                                : 'border-[#0E1013] bg-[#FBF9F5] text-[#0E1013]'
-                          }`}
-                          style={{
-                            left: pin.x,
-                            top: pin.y - 6,
-                            boxShadow: '0 1px 0 rgba(14,16,19,0.28)',
-                          }}
+                          className="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full"
+                          style={{ left: pin.x, top: pin.y - 6 }}
                         >
-                          <span>{rec.code} {rec.name}</span>
-                          {rec.collectionPct !== null && (
-                            <span className="ml-1.5 opacity-85">{rec.collectionPct.toFixed(0)}%</span>
-                          )}
+                          <div
+                            className={`font-mono-tech border tracking-[0.02em] whitespace-nowrap ${
+                              isCompare
+                                ? 'rounded-lg border-[#0E1013] bg-[#8C2D19] px-2 py-0.5 text-[10px] font-semibold text-[#FDFBF7]'
+                                : 'rounded-full border-[#0E1013] bg-[#0A6C74] px-2 py-0.5 text-[9.5px] font-semibold text-[#FDFBF7]'
+                            }`}
+                            style={{ boxShadow: '0 1px 0 rgba(14,16,19,0.28)' }}
+                          >
+                            <span>
+                              {shortName}
+                              {rec.collectionPct !== null ? ` ${rec.collectionPct.toFixed(0)}%` : ''}
+                            </span>
+                            {isCompare && rec.actualOsrKes !== null && (
+                              <span className="ml-1.5 font-normal text-[#fde9c8]">
+                                {formatKesCompact(rec.actualOsrKes)}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className={`h-3 w-px ${isCompare ? 'bg-[#8C2D19]' : 'bg-[#0A6C74]'}`}
+                          />
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Subtle N compass + Reset view controls on plinth frame */}
-                  <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  {/* Minimal floating controls: replay + zoom + reset + north */}
+                  <div className="absolute top-0 right-0 flex items-center gap-1">
                     <span
                       aria-hidden="true"
-                      className="font-mono-tech inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FBF9F5] text-[10.5px] font-bold text-[#0E1013]"
+                      className="font-mono-tech inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FBF9F5] text-[10px] font-bold text-[#0E1013]"
                     >
                       N↑
                     </span>
                     <button
                       type="button"
+                      onClick={() => sceneCtrlRef.current?.zoomBy(0.8)}
+                      aria-label={lang === 'sw' ? 'Kuza' : 'Zoom in'}
+                      className="folio-tab-inactive inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sceneCtrlRef.current?.zoomBy(1.25)}
+                      aria-label={lang === 'sw' ? 'Punguza' : 'Zoom out'}
+                      className="folio-tab-inactive inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
+                    >
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sceneCtrlRef.current?.replayAuditWave()}
+                      aria-label={lang === 'sw' ? 'Cheza tena' : 'Replay audit wave'}
+                      className="folio-tab-inactive font-mono-tech inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
+                    >
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                      <span>{lang === 'sw' ? 'Cheza' : 'Replay'}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => sceneCtrlRef.current?.resetView()}
-                      className="folio-tab-inactive font-mono-tech inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[10.5px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
+                      className="folio-tab-inactive font-mono-tech inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>{lang === 'sw' ? 'Rudisha' : 'Reset'}</span>
@@ -440,7 +619,13 @@ export function CountyFiscalAtlas({
                       const isA = p.code === countyA.code;
                       const isArmedLocked = comparePhase === 'COMPARE_ARMED' && isA;
                       const isB = comparePhase === 'COMPARE_MODAL_OPEN' && countyB?.code === p.code;
-                      const fill = isArmedLocked || isB ? '#8C2D19' : getCountyFill(rec);
+                      const matchesFilter =
+                        legendFilter === 'all' || getCountyBucket(rec) === legendFilter;
+                      const fill = !matchesFilter
+                        ? '#E7E1D6'
+                        : isArmedLocked || isB
+                          ? '#8C2D19'
+                          : getCountyFill(rec);
                       const label = rec
                         ? rec.oagStatus === 'not_submitted'
                           ? `${rec.name} (${rec.code}): No filing`
@@ -470,7 +655,11 @@ export function CountyFiscalAtlas({
                           }}
                           style={{
                             pointerEvents: isArmedLocked ? 'none' : 'auto',
-                            opacity: hoveredCode && hoveredCode !== p.code && !isA ? 0.85 : 1,
+                            opacity: !matchesFilter
+                              ? 0.45
+                              : hoveredCode && hoveredCode !== p.code && !isA
+                                ? 0.85
+                                : 1,
                           }}
                           className="cursor-pointer transition-opacity focus:outline-none"
                         >
@@ -495,24 +684,62 @@ export function CountyFiscalAtlas({
                 </div>
               )}
 
-              {/* Solid subtle hover readout strip inside map frame (no backdrop-blur over WebGL) */}
-              <div className="font-mono-tech flex flex-wrap items-center justify-between gap-2 border-t border-[#DCD5C9] bg-[#FAF6EE] px-4 py-2 text-[11px] text-[#3E434C]">
+              {/* Minimal caption strip sitting lightly below the map */}
+              <div
+                className={`font-mono-tech flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-[11px] text-[#3E434C] ${
+                  effectiveMode === '3d'
+                    ? 'border-[#DCD5C9]/80 bg-transparent px-1'
+                    : 'border-[#DCD5C9] bg-[#FAF6EE] px-4 py-2'
+                }`}
+              >
                 <span>
-                  {hoveredRecord
-                    ? `${hoveredRecord.name} (${hoveredRecord.code}) · ${
-                        hoveredRecord.collectionPct !== null
-                          ? `${hoveredRecord.collectionPct.toFixed(1)}% · ${formatKesCompact(
-                              hoveredRecord.actualOsrKes ?? 0,
-                            )}`
-                          : copy.atlasLegendNotSubmitted
-                      }`
-                    : `${KENYA_MAP_ATTRIBUTION}${
-                        effectiveMode === '3d'
+                  {sweepTick?.active
+                    ? `${lang === 'sw' ? 'Ukaguzi' : 'Audit wave'} · ${sweepTick.revealed}/47 · ${
+                        sweepTick.phase === 'exceeded'
                           ? lang === 'sw'
-                            ? ' · Buruta kuzungusha, gusa kaunti'
-                            : ' · Drag to orbit, tap any county'
-                          : ''
-                      }`}
+                            ? `${bucketCounts.exceeded} zimevuka lengo`
+                            : `${bucketCounts.exceeded} exceeded target`
+                          : sweepTick.phase === 'shortfall'
+                            ? lang === 'sw'
+                              ? '42 pungufu ya lengo'
+                              : '42 shortfall'
+                            : lang === 'sw'
+                              ? '1 haijawasilisha (Isiolo)'
+                              : '1 no filing (Isiolo)'
+                      }`
+                    : hoveredRecord
+                      ? `${hoveredRecord.name} (${hoveredRecord.code}) · ${
+                          hoveredRecord.collectionPct !== null
+                            ? `${hoveredRecord.collectionPct.toFixed(1)}% · ${formatKesCompact(
+                                hoveredRecord.actualOsrKes ?? 0,
+                              )}${
+                                heightMetric === 'kes' &&
+                                effectiveMode === '3d' &&
+                                hoveredRecord.budgetedOsrKes !== null &&
+                                hoveredRecord.actualOsrKes !== null &&
+                                hoveredRecord.budgetedOsrKes > hoveredRecord.actualOsrKes
+                                  ? ` · ${lang === 'sw' ? 'Pengo' : 'Gap'} ${formatKesCompact(
+                                      hoveredRecord.budgetedOsrKes - hoveredRecord.actualOsrKes,
+                                    )}`
+                                  : ''
+                              }`
+                            : copy.atlasLegendNotSubmitted
+                        }`
+                      : legendFilter !== 'all'
+                        ? `${bucketCounts[legendFilter]}/47 ${
+                            lang === 'sw' ? 'kaunti zimeonyeshwa' : 'counties highlighted'
+                          } · ${
+                            lang === 'sw'
+                              ? 'Gusa tena kuonyesha zote'
+                              : 'Tap active filter to show all'
+                          }`
+                        : `${KENYA_MAP_ATTRIBUTION}${
+                            effectiveMode === '3d'
+                              ? lang === 'sw'
+                                ? ' · Gusa kaunti kuchunguza na kulinganisha'
+                                : ' · Tap any county to focus & compare'
+                              : ''
+                          }`}
                 </span>
                 <span className="text-[#5C626E]">OAG FY 2022/23</span>
               </div>

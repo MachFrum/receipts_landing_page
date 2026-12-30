@@ -1,14 +1,30 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { CountyFiscalRecord } from '../data/countyOagData';
 import { KENYA_COUNTY_PATHS, type CountyMapPath } from '../data/kenyaMapPaths';
+
+export type HeightMetric = 'rate' | 'kes';
+export type LegendFilter =
+  | 'all'
+  | 'exceeded'
+  | 'mid_high'
+  | 'mid_low'
+  | 'deep'
+  | 'not_submitted';
+
+export interface AuditSweepTick {
+  active: boolean;
+  phase: 'exceeded' | 'shortfall' | 'not_submitted' | 'done';
+  revealed: number;
+}
 
 export interface LandmarkMaterials {
   paper: THREE.MeshStandardMaterial;
   inkLine: THREE.LineBasicMaterial;
   terracotta: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
+  obsidian: THREE.MeshStandardMaterial;
+  verdigris: THREE.MeshStandardMaterial;
 }
 
 export interface ProjectedPin {
@@ -24,6 +40,7 @@ export interface CountiesSceneCallbacks {
   onHoverCounty: (code: string | null) => void;
   onContextLost: () => void;
   onProjectedPins?: (pins: ProjectedPin[]) => void;
+  onAuditSweepTick?: (tick: AuditSweepTick) => void;
 }
 
 export interface CountiesSceneController {
@@ -32,32 +49,119 @@ export interface CountiesSceneController {
     compareA: string | null;
     compareB: string | null;
     compareArmed: boolean;
+    heightMetric: HeightMetric;
+    legendFilter: LegendFilter;
+    focusCamera?: boolean;
   }) => void;
+  replayAuditWave: () => void;
+  zoomBy: (factor: number) => void;
   resetView: () => void;
   dispose: () => void;
 }
 
+// Projection from geoBoundaries viewBox (0..420, 0..526) into world XZ
 const SCALE = 0.022;
 const CENTER_X = 210;
 const CENTER_Y = 263;
-const DEFAULT_CAM_POS = new THREE.Vector3(1.1, 10.2, 11.1);
-const DEFAULT_TARGET = new THREE.Vector3(0, 0.25, 0.15);
+
+// Locked convenient 3/4 editorial viewing direction
+const LOCKED_CAM_DIR = new THREE.Vector3(0.16, 0.84, 0.88).normalize();
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+// Archival broadside palette tuned for the warm #F4F0E8 vellum surface
+const BRASS_HEX = 0xb89248;
+const TERRACOTTA_HEX = 0x99301a;
+const VERDIGRIS_SELECT_HEX = 0x0a6c74;
+const FOREST_HEX = 0x2a6946;
+const LIMESTONE_HEX = 0xddcaa7;
+const OCHRE_HEX = 0xb6783b;
+const DEEP_CLAY_HEX = 0x8f301c;
+const UNSUBMITTED_HEX = 0xc9c3b8;
+const SPOTLIGHT_DIM_HEX = 0xcbc4b7;
+const FILTER_MUTED_HEX = 0xe7e1d6;
+
+// Balanced sqrt scale reference (Nairobi actual ~10.56B, budgeted ~18.28B)
+const MAX_KES_REF = 10_560_000_000;
+
+// Pre-allocated scratch math helpers (zero GC in render loop)
+const _tmpColor = new THREE.Color();
+const _targetColor = new THREE.Color();
+const _sideColor = new THREE.Color();
+const _projVec = new THREE.Vector3();
+const _vecA = new THREE.Vector3();
+const _vecB = new THREE.Vector3();
+const _midVec = new THREE.Vector3();
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _camGoalPos = new THREE.Vector3();
+const _camGoalTarget = new THREE.Vector3();
 
 function toWorldXZ(x: number, y: number): [number, number] {
   return [(x - CENTER_X) * SCALE, (y - CENTER_Y) * SCALE];
 }
 
+function toShapeVec(sx: number, sy: number): THREE.Vector2 {
+  const [wx, wz] = toWorldXZ(sx, sy);
+  return new THREE.Vector2(wx, -wz);
+}
+
+export function getCountyBucket(record: CountyFiscalRecord | undefined): Exclude<LegendFilter, 'all'> {
+  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
+    return 'not_submitted';
+  }
+  if (record.collectionPct >= 100) return 'exceeded';
+  if (record.collectionPct >= 80) return 'mid_high';
+  if (record.collectionPct >= 60) return 'mid_low';
+  return 'deep';
+}
+
+function getRateHeight(record: CountyFiscalRecord | undefined): number {
+  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
+    return 0.14;
+  }
+  const pct = Math.max(20, Math.min(130, record.collectionPct));
+  return 0.22 + ((pct - 20) / 110) * 0.72;
+}
+
+function getKesHeight(kesAmount: number | null | undefined): number {
+  if (!kesAmount || kesAmount <= 0) return 0.12;
+  const norm = Math.sqrt(kesAmount / MAX_KES_REF);
+  return 0.16 + norm * 1.56;
+}
+
+function getTargetHeightForMetric(
+  record: CountyFiscalRecord | undefined,
+  metric: HeightMetric,
+): number {
+  if (metric === 'kes') {
+    if (!record || record.oagStatus === 'not_submitted') return 0.12;
+    return Math.min(1.85, getKesHeight(record.actualOsrKes));
+  }
+  return getRateHeight(record);
+}
+
+function getCountyBaseHex(record: CountyFiscalRecord | undefined): number {
+  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
+    return UNSUBMITTED_HEX;
+  }
+  if (record.collectionPct >= 100) return FOREST_HEX;
+  if (record.collectionPct >= 80) return LIMESTONE_HEX;
+  if (record.collectionPct >= 60) return OCHRE_HEX;
+  return DEEP_CLAY_HEX;
+}
+
 /** Procedural diagonal hatch texture for unsubmitted audits (Isiolo 011) */
-function createHatchTexture(): THREE.CanvasTexture {
+function createHatchTexture(maxAniso: number): THREE.CanvasTexture {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#CFC8BC';
+    ctx.fillStyle = '#d3cdc2';
     ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = '#535B68';
+    ctx.strokeStyle = '#48505e';
     ctx.lineWidth = 10;
     for (let i = -size; i < size * 2; i += 28) {
       ctx.beginPath();
@@ -69,38 +173,43 @@ function createHatchTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(0.6, 0.6);
+  tex.repeat.set(0.65, 0.65);
+  tex.anisotropy = maxAniso;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-/** Subtle matte stone grain texture for the architectural plinth deck */
-function createPlinthGrainTexture(): THREE.CanvasTexture {
-  const size = 256;
+/** Subtle matte ceramic/plaster bump map (linear data space) */
+function createCeramicBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#ECE5D8';
+    ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 1800; i++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      const alpha = Math.random() * 0.045;
-      ctx.fillStyle = i % 2 === 0 ? `rgba(14,16,19,${alpha})` : `rgba(255,255,255,${alpha * 1.4})`;
+    let seed = 9187;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 2000; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const v = Math.floor(106 + rand() * 44);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
       ctx.fillRect(x, y, 2, 2);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.repeat.set(1.6, 1.6);
+  tex.anisotropy = maxAniso;
   return tex;
 }
 
-/** Parse simplified SVG M ... Z subpaths into THREE.Shape[] in XZ-ready local XY plane */
 function parseCountyShapes(d: string): THREE.Shape[] {
   const shapes: THREE.Shape[] = [];
   const subpaths = d.split(/[Mm]/).filter((s) => s.trim().length > 0);
@@ -113,33 +222,25 @@ function parseCountyShapes(d: string): THREE.Shape[] {
       const sx = Number(nums[i]);
       const sy = Number(nums[i + 1]);
       if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
-      // RotateX(-PI/2) maps shape (x, y) -> world (x, 0, -y), so negate sy to match north-up
-      const [wx, wz] = toWorldXZ(sx, sy);
-      pts.push(new THREE.Vector2(wx, -wz));
+      pts.push(toShapeVec(sx, sy));
     }
     if (pts.length < 3) continue;
-    const shape = new THREE.Shape(pts);
-    shapes.push(shape);
+    shapes.push(new THREE.Shape(pts));
   }
   return shapes;
 }
 
-function getCollectionHeight(record: CountyFiscalRecord | undefined): number {
-  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
-    return 0.09;
-  }
-  const pct = Math.max(20, Math.min(130, record.collectionPct));
-  return 0.14 + ((pct - 20) / 110) * 0.46;
-}
-
-function getCountyBaseHex(record: CountyFiscalRecord | undefined): number {
-  if (!record || record.oagStatus === 'not_submitted' || record.collectionPct === null) {
-    return 0xcfc8bc; // Isiolo neutral hatched stone
-  }
-  if (record.collectionPct >= 100) return 0x2c6b49; // Forest ink
-  if (record.collectionPct >= 80) return 0xe3d2b6; // Warm limestone
-  if (record.collectionPct >= 60) return 0xb87a3d; // Ochre bronze
-  return 0x99422e; // Deep terracotta clay
+function addCrispEdges(
+  parent: THREE.Object3D,
+  mesh: THREE.Mesh,
+  mat: THREE.LineBasicMaterial,
+  threshold = 32,
+): void {
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, threshold), mat);
+  edges.position.copy(mesh.position);
+  edges.rotation.copy(mesh.rotation);
+  edges.scale.copy(mesh.scale);
+  parent.add(edges);
 }
 
 function disposeLandmarkGroup(group: THREE.Group): void {
@@ -150,115 +251,187 @@ function disposeLandmarkGroup(group: THREE.Group): void {
   });
 }
 
-/** Shared Landmark Consistency Contract: bottom-center origin, shared materials, <= 12 meshes */
-function createCountyLandmark(code: string, materials: LandmarkMaterials): THREE.Group {
+/** Composite multi-part architectural landmarks with ink-line edges */
+function createCountyLandmark(code: string, m: LandmarkMaterials): THREE.Group {
   const g = new THREE.Group();
 
-  const pad = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.31, 0.05, 16),
-    materials.brass,
+  const baseCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.36, 0.055, 20),
+    m.obsidian,
   );
-  pad.position.y = 0.025;
-  g.add(pad);
+  baseCollar.position.y = 0.0275;
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.045, 20), m.brass);
+  pad.position.y = 0.065;
+  g.add(baseCollar, pad);
 
   if (code === '047') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.16, 12), materials.paper);
-    base.position.y = 0.13;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.88, 16), materials.paper);
-    shaft.position.y = 0.58;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.12, 0.1, 16), materials.brass);
-    collar.position.y = 0.99;
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.05, 16), materials.terracotta);
-    crown.position.y = 1.06;
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, 0.26, 8), materials.brass);
-    spire.position.y = 1.2;
-    g.add(base, shaft, collar, crown, spire);
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), m.paper);
+    podium.position.y = 0.15;
+    addCrispEdges(g, podium, m.inkLine);
+
+    const amphitheater = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.16, 0.14, 16),
+      m.obsidian,
+    );
+    amphitheater.position.set(-0.08, 0.15, 0.08);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.96, 18), m.paper);
+    shaft.position.y = 0.65;
+    addCrispEdges(g, shaft, m.inkLine, 40);
+
+    const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 6, 18), m.brass);
+    ringA.rotation.x = Math.PI / 2;
+    ringA.position.y = 0.45;
+    const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 6, 18), m.brass);
+    ringB.rotation.x = Math.PI / 2;
+    ringB.position.y = 0.78;
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.12, 0.12, 18), m.brass);
+    collar.position.y = 1.13;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.23, 0.055, 18), m.terracotta);
+    crown.position.y = 1.21;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.024, 0.34, 8), m.brass);
+    spire.position.y = 1.4;
+    g.add(podium, amphitheater, shaft, ringA, ringB, collar, crown, spire);
   } else if (code === '001') {
+    const road = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.26), m.obsidian);
+    road.position.y = 0.095;
+    g.add(road);
     for (const side of [-1, 1]) {
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.26, 0.04, 0),
-        new THREE.Vector3(side * 0.18, 0.44, 0),
-        new THREE.Vector3(side * 0.01, 0.74, 0),
+        new THREE.Vector3(side * 0.28, 0.08, 0),
+        new THREE.Vector3(side * 0.2, 0.5, 0),
+        new THREE.Vector3(side * 0.01, 0.88, 0),
       ]);
-      const tusk = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.045, 8, false), materials.paper);
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 10), materials.brass);
-      collar.position.set(side * 0.25, 0.08, 0);
-      g.add(tusk, collar);
+      const tusk = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.048, 10, false), m.paper);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.09, 12), m.brass);
+      collar.position.set(side * 0.27, 0.11, 0);
+      const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.012, 6, 12), m.brass);
+      midBand.position.set(side * 0.2, 0.49, 0);
+      midBand.rotation.x = Math.PI / 2;
+      g.add(tusk, collar, midBand);
     }
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.06), materials.terracotta);
-    cross.position.y = 0.72;
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.08), m.terracotta);
+    cross.position.y = 0.85;
+    addCrispEdges(g, cross, m.inkLine);
     g.add(cross);
   } else if (code === '019') {
-    const peakA = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.9, 6), materials.paper);
-    peakA.position.set(-0.04, 0.49, 0.02);
-    const capA = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 6), materials.brass);
-    capA.position.set(-0.04, 0.82, 0.02);
-    const peakB = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.62, 5), materials.terracotta);
-    peakB.position.set(0.14, 0.35, -0.04);
-    g.add(peakA, capA, peakB);
+    const ridge = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.42, 7), m.obsidian);
+    ridge.position.set(0, 0.29, 0);
+    const peakA = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.96, 6), m.terracotta);
+    peakA.position.set(-0.04, 0.56, 0.02);
+    addCrispEdges(g, peakA, m.inkLine);
+    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.3, 6), m.paper);
+    snowCap.position.set(-0.04, 0.92, 0.02);
+    const peakB = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.72, 5), m.paper);
+    peakB.position.set(0.14, 0.44, -0.04);
+    addCrispEdges(g, peakB, m.inkLine);
+    const brassCap = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 5), m.brass);
+    brassCap.position.set(0.14, 0.74, -0.04);
+    g.add(ridge, peakA, snowCap, peakB, brassCap);
   } else if (code === '005') {
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.14), materials.terracotta);
-    hull.position.y = 0.1;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.68, 8), materials.brass);
-    mast.position.set(-0.04, 0.46, 0);
+    const wake = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.03, 18), m.verdigris);
+    wake.position.y = 0.095;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.15), m.terracotta);
+    hull.position.y = 0.16;
+    addCrispEdges(g, hull, m.inkLine);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.13), m.brass);
+    deck.position.y = 0.22;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.82, 8), m.brass);
+    mast.position.set(-0.05, 0.62, 0);
     const sailShape = new THREE.Shape([
       new THREE.Vector2(0, 0),
-      new THREE.Vector2(0.34, 0.1),
-      new THREE.Vector2(0.02, 0.62),
+      new THREE.Vector2(0.42, 0.14),
+      new THREE.Vector2(0.02, 0.76),
     ]);
     const sail = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(sailShape, { depth: 0.025, bevelEnabled: false }),
-      materials.paper,
+      new THREE.ExtrudeGeometry(sailShape, { depth: 0.022, bevelEnabled: false }),
+      m.paper,
     );
-    sail.position.set(-0.04, 0.2, -0.012);
-    g.add(hull, mast, sail);
+    sail.position.set(-0.04, 0.26, -0.011);
+    addCrispEdges(g, sail, m.inkLine);
+    g.add(wake, hull, deck, mast, sail);
   } else if (code === '042') {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.16), materials.paper);
-    deck.position.y = 0.14;
-    for (const x of [-0.16, 0.16]) {
-      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), materials.brass);
-      piling.position.set(x, 0.07, 0);
+    const waterPad = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.035, 0.3), m.verdigris);
+    waterPad.position.y = 0.095;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.18), m.paper);
+    deck.position.y = 0.2;
+    addCrispEdges(g, deck, m.inkLine);
+    for (const x of [-0.18, 0.18]) {
+      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.16, 8), m.brass);
+      piling.position.set(x, 0.12, 0);
       g.add(piling);
     }
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.46, 10), materials.paper);
-    beacon.position.set(0.12, 0.4, 0);
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), materials.terracotta);
-    lantern.position.set(0.12, 0.66, 0);
-    g.add(deck, beacon, lantern);
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.088, 0.56, 10), m.paper);
+    beacon.position.set(0.12, 0.51, 0);
+    addCrispEdges(g, beacon, m.inkLine);
+    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.08, 0.045, 10), m.brass);
+    gallery.position.set(0.12, 0.8, 0);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), m.terracotta);
+    lantern.position.set(0.12, 0.88, 0);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.09, 10), m.obsidian);
+    roof.position.set(0.12, 0.98, 0);
+    g.add(waterPad, deck, beacon, gallery, lantern, roof);
   } else if (code === '032') {
-    const outer = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 8, 20), materials.paper);
+    const outer = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.065, 10, 24), m.paper);
     outer.rotation.x = Math.PI / 2;
-    outer.position.y = 0.12;
-    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 18), materials.terracotta);
-    inner.rotation.x = Math.PI / 2;
-    inner.position.y = 0.22;
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 16), materials.brass);
-    core.position.y = 0.21;
-    g.add(outer, inner, core);
+    outer.position.y = 0.16;
+    const mid = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.05, 8, 22), m.terracotta);
+    mid.rotation.x = Math.PI / 2;
+    mid.position.y = 0.27;
+    const innerRim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 8, 20), m.brass);
+    innerRim.rotation.x = Math.PI / 2;
+    innerRim.position.y = 0.34;
+    const lake = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.04, 18), m.verdigris);
+    lake.position.y = 0.29;
+    g.add(outer, mid, innerRim, lake);
   } else if (code === '027') {
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.09), materials.paper);
-    left.position.set(-0.15, 0.32, 0);
-    const right = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.09), materials.paper);
-    right.position.set(0.15, 0.32, 0);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.12), materials.terracotta);
-    lintel.position.y = 0.62;
-    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), materials.brass);
-    finial.position.y = 0.76;
-    g.add(left, right, lintel, finial);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.24), m.obsidian);
+    step.position.y = 0.12;
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.1), m.paper);
+    left.position.set(-0.16, 0.46, 0);
+    addCrispEdges(g, left, m.inkLine);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.1), m.paper);
+    right.position.set(0.16, 0.46, 0);
+    addCrispEdges(g, right, m.inkLine);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.14), m.terracotta);
+    lintel.position.y = 0.81;
+    addCrispEdges(g, lintel, m.inkLine);
+    const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.12), m.brass);
+    plinthCap.position.y = 0.9;
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.24, 6), m.brass);
+    finial.position.y = 1.04;
+    g.add(step, left, right, lintel, plinthCap, finial);
   } else if (code === '023') {
-    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.32), materials.paper);
-    s1.position.y = 0.1;
-    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.24), materials.terracotta);
-    s2.position.y = 0.22;
-    const spire = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), materials.brass);
-    spire.position.set(0, 0.52, 0);
-    g.add(s1, s2, spire);
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.36), m.paper);
+    s1.position.y = 0.15;
+    addCrispEdges(g, s1, m.inkLine);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.26), m.terracotta);
+    s2.position.y = 0.29;
+    addCrispEdges(g, s2, m.inkLine);
+    const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.085, 0.64, 4), m.brass);
+    obelisk.position.y = 0.67;
+    obelisk.rotation.y = Math.PI / 4;
+    const apex = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.14, 4), m.paper);
+    apex.position.y = 1.06;
+    apex.rotation.y = Math.PI / 4;
+    g.add(s1, s2, obelisk, apex);
   } else {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, 0.44, 10), materials.brass);
-    shaft.position.y = 0.26;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), materials.terracotta);
-    head.position.y = 0.52;
-    g.add(shaft, head);
+    const lathePts = [
+      new THREE.Vector2(0.0, 0.08),
+      new THREE.Vector2(0.14, 0.08),
+      new THREE.Vector2(0.11, 0.14),
+      new THREE.Vector2(0.036, 0.19),
+      new THREE.Vector2(0.028, 0.56),
+      new THREE.Vector2(0.068, 0.62),
+      new THREE.Vector2(0.03, 0.67),
+      new THREE.Vector2(0.0, 0.67),
+    ];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(lathePts, 16), m.brass);
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), m.terracotta);
+    crown.position.y = 0.78;
+    addCrispEdges(g, crown, m.inkLine, 20);
+    g.add(body, crown);
   }
 
   g.traverse((o) => {
@@ -268,39 +441,6 @@ function createCountyLandmark(code: string, materials: LandmarkMaterials): THREE
       o.receiveShadow = true;
     }
   });
-  g.scale.setScalar(0.32);
-  return g;
-}
-
-/** Architectural brushed-brass compass rose mounted in north-west corner of plinth */
-function createCompassRose(brassMat: THREE.MeshStandardMaterial, darkMat: THREE.MeshStandardMaterial): THREE.Group {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 8, 32), brassMat);
-  ring.rotation.x = Math.PI / 2;
-  g.add(ring);
-
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.014, 8, 24), darkMat);
-  innerRing.rotation.x = Math.PI / 2;
-  g.add(innerRing);
-
-  const northArrow = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 4), brassMat);
-  northArrow.rotation.x = -Math.PI / 2;
-  northArrow.position.set(0, 0.02, -0.24);
-  g.add(northArrow);
-
-  const southArrow = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 4), darkMat);
-  southArrow.rotation.x = Math.PI / 2;
-  southArrow.position.set(0, 0.02, 0.22);
-  g.add(southArrow);
-
-  const ewBar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.018, 0.04), darkMat);
-  ewBar.position.y = 0.01;
-  g.add(ewBar);
-
-  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.06, 12), brassMat);
-  finial.position.y = 0.03;
-  g.add(finial);
-
   return g;
 }
 
@@ -326,24 +466,32 @@ export function mountCountiesScene3D(
     }
   })();
 
-  const width = Math.max(300, container.clientWidth);
-  const height = Math.max(320, container.clientHeight);
+  const width = Math.max(240, container.clientWidth || 360);
+  const height = Math.max(280, container.clientHeight || 380);
 
   const renderer = new THREE.WebGLRenderer({
     antialias: !isSoftwareGl,
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
-    alpha: false,
+    alpha: true,
   });
+  renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.1;
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.touchAction = 'pan-y';
+  renderer.domElement.style.cursor = 'default';
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
+
+  const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const onContextLostEvent = (e: Event) => {
     e.preventDefault();
@@ -352,191 +500,162 @@ export function mountCountiesScene3D(
   renderer.domElement.addEventListener('webglcontextlost', onContextLostEvent);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf4f0e8);
-  scene.fog = new THREE.Fog(0xf4f0e8, 19, 38);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 80);
-  camera.position.copy(DEFAULT_CAM_POS);
+  const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
 
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = !isSoftwareGl;
-  controls.dampingFactor = 0.065;
-  controls.enablePan = false;
-  controls.minDistance = 5.6;
-  controls.maxDistance = 19.5;
-  controls.minPolarAngle = (18 * Math.PI) / 180;
-  controls.maxPolarAngle = (66 * Math.PI) / 180;
-  controls.target.copy(DEFAULT_TARGET);
-
-  // Sunlit museum gallery lighting rig
-  const hemi = new THREE.HemisphereLight(0xf8f9fc, 0xd4c3ab, 0.98);
+  const hemi = new THREE.HemisphereLight(0xfefcf7, 0xcab89d, 1.08);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff2dc, 1.92);
-  keyLight.position.set(8.5, 14.5, 6.5);
+  const keyLight = new THREE.DirectionalLight(0xfff0d6, 2.15);
+  keyLight.position.set(8.5, 13.5, 6.2);
   keyLight.castShadow = !isSoftwareGl;
   if (keyLight.castShadow) {
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 36;
-    const d = 9;
+    const d = 8.5;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.bias = -0.0004;
     keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.radius = 2.6;
   }
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0xd9e5f5, 0.68);
-  rimLight.position.set(-9, 7, -8.5);
+  const rimLight = new THREE.DirectionalLight(0xd9e8f2, 0.72);
+  rimLight.position.set(-9.5, 7.0, -8.5);
   scene.add(rimLight);
 
-  // Shared Landmark & Plinth Materials
-  const hatchTex = createHatchTexture();
-  const grainTex = createPlinthGrainTexture();
-  const sharedMaterials: LandmarkMaterials = {
-    paper: new THREE.MeshStandardMaterial({ color: 0xfbf9f5, roughness: 0.78, metalness: 0.04 }),
-    inkLine: new THREE.LineBasicMaterial({ color: 0x0e1013, transparent: true, opacity: 0.45 }),
-    terracotta: new THREE.MeshStandardMaterial({ color: 0x8c2d19, roughness: 0.58, metalness: 0.1 }),
-    brass: new THREE.MeshStandardMaterial({ color: 0xb69553, roughness: 0.24, metalness: 0.9 }),
-  };
-  const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.68, metalness: 0.15 });
-  const basePlateMat = new THREE.MeshStandardMaterial({
-    map: grainTex,
-    color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
-
-  // Stepped Double-Tier Architectural Museum Plinth
-  const plinthGroup = new THREE.Group();
-  const plinthW = 11.2;
-  const plinthD = 13.0;
-
-  const basePlate = new THREE.Mesh(
-    new THREE.BoxGeometry(plinthW, 0.22, plinthD),
-    basePlateMat,
-  );
-  basePlate.position.y = -0.11;
-  basePlate.receiveShadow = true;
-  plinthGroup.add(basePlate);
-
-  // Recessed obsidian lower collar for museum display gravity
-  const collarPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(plinthW - 0.36, 0.22, plinthD - 0.36),
-    obsidianMat,
-  );
-  collarPlate.position.y = -0.33;
-  collarPlate.receiveShadow = true;
-  plinthGroup.add(collarPlate);
-
-  // Thin brass inlay frame line on top deck
-  const inlayEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(plinthW - 0.5, 0.01, plinthD - 0.5)),
-    new THREE.LineBasicMaterial({ color: 0x9b7c3c, transparent: true, opacity: 0.6 }),
-  );
-  inlayEdges.position.y = 0.008;
-  plinthGroup.add(inlayEdges);
-
-  // Solid brushed-brass corner brackets
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const bracketA = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.26, 0.07),
-        sharedMaterials.brass,
-      );
-      bracketA.position.set(sx * (plinthW / 2 - 0.28), -0.1, sz * (plinthD / 2 + 0.01));
-      const bracketB = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, 0.26, 0.62),
-        sharedMaterials.brass,
-      );
-      bracketB.position.set(sx * (plinthW / 2 + 0.01), -0.1, sz * (plinthD / 2 - 0.28));
-      plinthGroup.add(bracketA, bracketB);
-    }
-  }
-
-  // Subtle etched cartographic grid lines on the top surface of the plinth
-  const gridGroup = new THREE.Group();
-  const gridMat = new THREE.LineBasicMaterial({ color: 0x9e9585, transparent: true, opacity: 0.24 });
-  const gridPts: THREE.Vector3[] = [];
-  for (let gx = -4; gx <= 4; gx += 2) {
-    gridPts.push(new THREE.Vector3(gx, 0.006, -5.8), new THREE.Vector3(gx, 0.006, 5.8));
-  }
-  for (let gz = -5; gz <= 5; gz += 2.5) {
-    gridPts.push(new THREE.Vector3(-4.9, 0.006, gz), new THREE.Vector3(4.9, 0.006, gz));
-  }
-  const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPts);
-  gridGroup.add(new THREE.LineSegments(gridGeo, gridMat));
-  plinthGroup.add(gridGroup);
-
-  // 3D Sculpted Brass Compass Rose (North-West corner)
-  const compass = createCompassRose(sharedMaterials.brass, obsidianMat);
-  compass.position.set(-4.1, 0.01, -4.85);
-  plinthGroup.add(compass);
-
-  const shadowFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(48, 48),
-    new THREE.ShadowMaterial({ opacity: 0.16 }),
-  );
+  const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.22 });
+  const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), shadowFloorMat);
   shadowFloor.rotation.x = -Math.PI / 2;
-  shadowFloor.position.y = -0.45;
+  shadowFloor.position.y = -0.015;
   shadowFloor.receiveShadow = true;
   scene.add(shadowFloor);
-  scene.add(plinthGroup);
+
+  const hatchTex = createHatchTexture(maxAniso);
+  const ceramicBump = createCeramicBumpTexture(maxAniso);
+
+  const sharedMaterials: LandmarkMaterials = {
+    paper: new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.72, metalness: 0.05 }),
+    inkLine: new THREE.LineBasicMaterial({ color: 0x161412, transparent: true, opacity: 0.55 }),
+    terracotta: new THREE.MeshStandardMaterial({
+      color: TERRACOTTA_HEX,
+      roughness: 0.52,
+      metalness: 0.12,
+    }),
+    brass: new THREE.MeshStandardMaterial({ color: BRASS_HEX, roughness: 0.24, metalness: 0.9 }),
+    obsidian: new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.48, metalness: 0.28 }),
+    verdigris: new THREE.MeshStandardMaterial({ color: 0x14656c, roughness: 0.28, metalness: 0.35 }),
+  };
+
+  // Subtle Lake Turkana jade water sliver inside Kenya's northern border
+  const turkCoords: Array<[number, number]> = [
+    [117, 64],
+    [124, 72],
+    [128, 102],
+    [134, 130],
+    [141, 151],
+    [136, 155],
+    [124, 136],
+    [116, 106],
+    [112, 74],
+  ];
+  const turkShape = new THREE.Shape(turkCoords.map(([x, y]) => toShapeVec(x, y)));
+  const turkGeo = new THREE.ExtrudeGeometry(turkShape, { depth: 0.08, bevelEnabled: false });
+  turkGeo.rotateX(-Math.PI / 2);
+  const turkMat = new THREE.MeshStandardMaterial({
+    color: 0x13636a,
+    roughness: 0.24,
+    metalness: 0.22,
+  });
+  const turkMesh = new THREE.Mesh(turkGeo, turkMat);
+  turkMesh.position.y = 0.02;
+  turkMesh.receiveShadow = true;
+  scene.add(turkMesh);
 
   const recordMap = new Map<string, CountyFiscalRecord>();
   for (const r of records) recordMap.set(r.code, r);
 
   interface CountyEntry {
     code: string;
+    record: CountyFiscalRecord | undefined;
+    bucket: Exclude<LegendFilter, 'all'>;
     pathMeta: CountyMapPath;
+    shapes: THREE.Shape[];
     group: THREE.Group;
+    bodyGroup: THREE.Group; // Scaled along Y for Rate <-> KES morph without distorting landmarks
     meshes: THREE.Mesh[];
-    material: THREE.MeshStandardMaterial;
+    topMat: THREE.MeshStandardMaterial;
+    sideMat: THREE.MeshStandardMaterial;
     edgeMat: THREE.LineBasicMaterial;
     edgeLines: THREE.LineSegments[];
     baseColor: number;
     baseHeight: number;
+    currentHeight: number;
+    targetHeight: number;
     currentY: number;
     targetY: number;
-    riseProgress: number;
-    riseDelay: number;
     landmark: THREE.Group | null;
     landmarkScale: number;
     landmarkTargetScale: number;
+    pinDropOffset: number;
+    pinDropVel: number;
+    targetEmissive: number;
+    currentEmissive: number;
+    currentColor: THREE.Color;
+    targetColor: THREE.Color;
+    waveDelay: number;
   }
 
   const counties = new Map<string, CountyEntry>();
   const pickableMeshes: THREE.Mesh[] = [];
-  const nairobiPath = KENYA_COUNTY_PATHS.find((p) => p.code === '047');
-  const [nboX, nboZ] = nairobiPath ? toWorldXZ(nairobiPath.cx, nairobiPath.cy) : [0, 0];
+  const mapBounds = new THREE.Box3();
+  const fitPts: Array<[number, number, number]> = [];
 
   for (const p of KENYA_COUNTY_PATHS) {
     const rec = recordMap.get(p.code);
-    const heightVal = getCollectionHeight(rec);
+    const bucket = getCountyBucket(rec);
+    const baseHeight = getRateHeight(rec);
     const baseHex = getCountyBaseHex(rec);
     const shapes = parseCountyShapes(p.d);
     if (shapes.length === 0) continue;
 
     const cGroup = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    cGroup.add(bodyGroup);
+
     const isUnsubmitted = !rec || rec.oagStatus === 'not_submitted';
-    const mat = new THREE.MeshStandardMaterial({
+
+    const topMat = new THREE.MeshStandardMaterial({
       color: isUnsubmitted ? 0xffffff : baseHex,
       map: isUnsubmitted ? hatchTex : null,
-      roughness: isUnsubmitted ? 0.85 : 0.68,
-      metalness: 0.08,
+      bumpMap: ceramicBump,
+      bumpScale: 0.012,
+      roughness: isUnsubmitted ? 0.84 : 0.64,
+      metalness: 0.05,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    });
+    const sideInitial = new THREE.Color(isUnsubmitted ? 0x626973 : baseHex).multiplyScalar(0.62);
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: sideInitial,
+      roughness: 0.72,
+      metalness: 0.12,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
     });
     const edgeMat = new THREE.LineBasicMaterial({
-      color: 0x8c6d32,
+      color: 0x3b3123,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.44,
     });
 
     const meshes: THREE.Mesh[] = [];
@@ -544,164 +663,402 @@ export function mountCountiesScene3D(
 
     for (const shape of shapes) {
       const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: heightVal,
+        depth: baseHeight,
         bevelEnabled: true,
-        bevelThickness: 0.018,
+        bevelThickness: 0.022,
         bevelSize: 0.014,
         bevelSegments: 2,
       });
       geo.rotateX(-Math.PI / 2);
 
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(geo, [topMat, sideMat]);
       mesh.castShadow = !isSoftwareGl;
       mesh.receiveShadow = true;
       mesh.userData.countyCode = p.code;
-      cGroup.add(mesh);
+      bodyGroup.add(mesh);
       meshes.push(mesh);
       pickableMeshes.push(mesh);
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), edgeMat);
-      cGroup.add(edges);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edgeMat);
+      bodyGroup.add(edges);
       edgeLines.push(edges);
+
+      geo.computeBoundingBox();
+      if (geo.boundingBox) mapBounds.union(geo.boundingBox);
+
+      const shapePts = shape.getPoints(1);
+      const step = Math.max(1, Math.floor(shapePts.length / 10));
+      for (let i = 0; i < shapePts.length; i += step) {
+        const sp = shapePts[i];
+        fitPts.push([sp.x, 0, -sp.y]);
+        fitPts.push([sp.x, baseHeight + 0.04, -sp.y]);
+      }
     }
 
+    // Landmark sits as sibling to bodyGroup so scaling bodyGroup.scale.y never stretches buildings
     const [ax, az] = toWorldXZ(p.cx, p.cy);
-    const distFromNbo = Math.hypot(ax - nboX, az - nboZ);
     let landmark: THREE.Group | null = null;
     if (FLAGSHIP_CODES.has(p.code)) {
       landmark = createCountyLandmark(p.code, sharedMaterials);
-      landmark.position.set(ax, heightVal + 0.018, az);
-      landmark.scale.setScalar(0.32);
+      landmark.position.set(ax, baseHeight + 0.022, az);
+      landmark.scale.setScalar(0.42);
       cGroup.add(landmark);
     }
 
-    if (!isSoftwareGl) {
-      cGroup.scale.y = 0.08;
-    }
+    // Compute rhythmic Audit Wave delay: Beat 1 exceeded, Beat 2 shortfall, Beat 3 Isiolo
+    const southToNorth = THREE.MathUtils.clamp((520 - p.cy) / 510, 0, 1);
+    const waveDelay =
+      bucket === 'exceeded'
+        ? southToNorth * 0.45
+        : bucket === 'not_submitted'
+          ? 1.75
+          : 0.68 + southToNorth * 0.72;
 
     scene.add(cGroup);
     counties.set(p.code, {
       code: p.code,
+      record: rec,
+      bucket,
       pathMeta: p,
+      shapes,
       group: cGroup,
+      bodyGroup,
       meshes,
-      material: mat,
+      topMat,
+      sideMat,
       edgeMat,
       edgeLines,
       baseColor: baseHex,
-      baseHeight: heightVal,
+      baseHeight,
+      currentHeight: baseHeight,
+      targetHeight: baseHeight,
       currentY: 0,
       targetY: 0,
-      riseProgress: isSoftwareGl ? 1 : 0,
-      riseDelay: Math.min(0.36, distFromNbo * 0.048),
       landmark,
       landmarkScale: landmark ? 1 : 0,
       landmarkTargetScale: landmark ? 1 : 0,
+      pinDropOffset: 0,
+      pinDropVel: 0,
+      targetEmissive: 0,
+      currentEmissive: 0,
+      currentColor: new THREE.Color(isUnsubmitted ? 0xffffff : baseHex),
+      targetColor: new THREE.Color(isUnsubmitted ? 0xffffff : baseHex),
+      waveDelay,
     });
   }
 
-  // Animated selection halo ring (sits flush beneath the active county's landmark)
-  const haloGeo = new THREE.RingGeometry(0.18, 0.25, 28);
+  const mapCenter = new THREE.Vector3();
+  mapBounds.getCenter(mapCenter);
+  mapCenter.y = 0.25;
+
+  const computeDefaultPose = (
+    aspect: number,
+    metric: HeightMetric,
+    outPos: THREE.Vector3,
+    outTarget: THREE.Vector3,
+  ) => {
+    outTarget.copy(mapCenter);
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const tanHalfV = Math.tan(vFov / 2);
+    const tanHalfH = tanHalfV * Math.max(0.45, aspect);
+
+    _forward.copy(LOCKED_CAM_DIR).negate();
+    _right.crossVectors(_forward, WORLD_UP).normalize();
+    _up.crossVectors(_right, _forward).normalize();
+
+    const pts = fitPts.length > 0 ? fitPts : [[mapCenter.x, 0, mapCenter.z] as [number, number, number]];
+
+    let minR = Infinity;
+    let maxR = -Infinity;
+    let minU = Infinity;
+    let maxU = -Infinity;
+    for (const [px, py, pz] of pts) {
+      const rx = px - mapCenter.x;
+      const ry = py - mapCenter.y;
+      const rz = pz - mapCenter.z;
+      const r = rx * _right.x + ry * _right.y + rz * _right.z;
+      const u = rx * _up.x + ry * _up.y + rz * _up.z;
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+      if (u < minU) minU = u;
+      if (u > maxU) maxU = u;
+    }
+    const offsetR = (minR + maxR) * 0.5;
+    const offsetU = (minU + maxU) * 0.5;
+    outTarget.addScaledVector(_right, offsetR).addScaledVector(_up, offsetU);
+
+    // Extra vertical headroom in KES mode so Nairobi's tower sits cleanly inside frame
+    const padBase = aspect < 0.85 ? 0.90 : 0.92;
+    const pad = metric === 'kes' ? padBase + 0.08 : padBase;
+    let requiredDist = 4.6;
+    for (const [px, py, pz] of pts) {
+      const rx = px - outTarget.x;
+      const ry = py - outTarget.y;
+      const rz = pz - outTarget.z;
+      const projR = Math.abs(rx * _right.x + ry * _right.y + rz * _right.z) * pad;
+      const projU = Math.abs(rx * _up.x + ry * _up.y + rz * _up.z) * pad;
+      const projD = rx * LOCKED_CAM_DIR.x + ry * LOCKED_CAM_DIR.y + rz * LOCKED_CAM_DIR.z;
+      const dForH = projR / tanHalfH + projD;
+      const dForV = projU / tanHalfV + projD;
+      if (dForH > requiredDist) requiredDist = dForH;
+      if (dForV > requiredDist) requiredDist = dForV;
+    }
+
+    // Subtle rightward screen nudge so the western border stays unclipped without zooming out
+    outTarget.addScaledVector(_right, -0.34);
+    outPos.copy(outTarget).addScaledVector(LOCKED_CAM_DIR, requiredDist * 0.98);
+  };
+
+  let stateRef = {
+    selectedCode: null as string | null,
+    compareA: null as string | null,
+    compareB: null as string | null,
+    compareArmed: false,
+    heightMetric: 'rate' as HeightMetric,
+    legendFilter: 'all' as LegendFilter,
+  };
+
+  const currentTarget = new THREE.Vector3();
+  const defaultCamGoal = new THREE.Vector3();
+  const defaultTargetGoal = new THREE.Vector3();
+  computeDefaultPose(width / height, stateRef.heightMetric, defaultCamGoal, defaultTargetGoal);
+  camera.position.copy(defaultCamGoal);
+  currentTarget.copy(defaultTargetGoal);
+  camera.lookAt(currentTarget);
+
+  // Subtle brass selection halo & one-shot drop ripple (non-flagship counties only)
+  const haloGeo = new THREE.RingGeometry(0.24, 0.31, 36);
   haloGeo.rotateX(-Math.PI / 2);
   const haloMat = new THREE.MeshBasicMaterial({
-    color: 0xb69553,
+    color: 0xb89248,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
     side: THREE.DoubleSide,
   });
   const selectionHalo = new THREE.Mesh(haloGeo, haloMat);
   selectionHalo.visible = false;
   scene.add(selectionHalo);
 
-  // Arc line + moving brass caliper bead connecting County A & County B during 2-Tap Compare
+  const rippleGeo = new THREE.RingGeometry(0.16, 0.22, 32);
+  rippleGeo.rotateX(-Math.PI / 2);
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: TERRACOTTA_HEX,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+  });
+  const dropRipple = new THREE.Mesh(rippleGeo, rippleMat);
+  dropRipple.visible = false;
+  scene.add(dropRipple);
+  let rippleProgress = 1;
+
+  // Animated Caliper Bridge connecting County A & County B
   let compareArc: THREE.Mesh | null = null;
+  let compareArcRail: THREE.Mesh | null = null;
   let compareCurve: THREE.QuadraticBezierCurve3 | null = null;
-  const arcBead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 12, 10),
-    sharedMaterials.brass,
-  );
+  let arcDrawProgress = 0;
+  let arcTotalIndices = 0;
+  let arcRailTotalIndices = 0;
+
+  const arcCoreMat = new THREE.MeshStandardMaterial({
+    color: TERRACOTTA_HEX,
+    roughness: 0.42,
+    metalness: 0.18,
+  });
+  const arcRailMat = new THREE.MeshBasicMaterial({
+    color: BRASS_HEX,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+  });
+  const arcBead = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), sharedMaterials.brass);
   arcBead.visible = false;
   scene.add(arcBead);
 
-  const rebuildArc = (aCode: string | null, bCode: string | null) => {
+  const anchorDiscGeo = new THREE.CylinderGeometry(0.15, 0.18, 0.04, 20);
+  const anchorDiscA = new THREE.Mesh(anchorDiscGeo, sharedMaterials.brass);
+  const anchorDiscB = new THREE.Mesh(anchorDiscGeo, sharedMaterials.brass);
+  anchorDiscA.visible = false;
+  anchorDiscB.visible = false;
+  scene.add(anchorDiscA, anchorDiscB);
+
+  const rebuildArc = (aCode: string | null, bCode: string | null, metric: HeightMetric) => {
     if (compareArc) {
       scene.remove(compareArc);
       compareArc.geometry.dispose();
       compareArc = null;
     }
+    if (compareArcRail) {
+      scene.remove(compareArcRail);
+      compareArcRail.geometry.dispose();
+      compareArcRail = null;
+    }
     compareCurve = null;
     arcBead.visible = false;
+    anchorDiscA.visible = false;
+    anchorDiscB.visible = false;
+    arcDrawProgress = 0;
+
     if (!aCode || !bCode || aCode === bCode) return;
     const entryA = counties.get(aCode);
     const entryB = counties.get(bCode);
     if (!entryA || !entryB) return;
 
+    const isFlagA = FLAGSHIP_CODES.has(aCode);
+    const isFlagB = FLAGSHIP_CODES.has(bCode);
+    const hA = getTargetHeightForMetric(entryA.record, metric);
+    const hB = getTargetHeightForMetric(entryB.record, metric);
     const [ax, az] = toWorldXZ(entryA.pathMeta.cx, entryA.pathMeta.cy);
     const [bx, bz] = toWorldXZ(entryB.pathMeta.cx, entryB.pathMeta.cy);
     const dist = Math.hypot(bx - ax, bz - az);
-    const midY = Math.max(entryA.baseHeight, entryB.baseHeight) + 0.8 + dist * 0.28;
+    const liftA = hA + (isFlagA ? 0.86 : 0.36);
+    const liftB = hB + (isFlagB ? 0.86 : 0.36);
+    const peakY = Math.max(liftA, liftB) + 0.92 + dist * 0.25;
+
+    _vecA.set(ax, liftA, az);
+    _midVec.set((ax + bx) / 2, peakY, (az + bz) / 2);
+    _vecB.set(bx, liftB, bz);
 
     compareCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(ax, entryA.baseHeight + 0.16, az),
-      new THREE.Vector3((ax + bx) / 2, midY, (az + bz) / 2),
-      new THREE.Vector3(bx, entryB.baseHeight + 0.16, bz),
+      _vecA.clone(),
+      _midVec.clone(),
+      _vecB.clone(),
     );
-    const geo = new THREE.TubeGeometry(compareCurve, 40, 0.042, 8, false);
-    compareArc = new THREE.Mesh(geo, sharedMaterials.terracotta);
+
+    const coreGeo = new THREE.TubeGeometry(compareCurve, 48, 0.034, 10, false);
+    compareArc = new THREE.Mesh(coreGeo, arcCoreMat);
+    arcTotalIndices = coreGeo.index ? coreGeo.index.count : 0;
+    if (!isSoftwareGl && arcTotalIndices > 0) coreGeo.setDrawRange(0, 0);
     scene.add(compareArc);
+
+    const outerGeo = new THREE.TubeGeometry(compareCurve, 48, 0.056, 8, false);
+    compareArcRail = new THREE.Mesh(outerGeo, arcRailMat);
+    arcRailTotalIndices = outerGeo.index ? outerGeo.index.count : 0;
+    if (!isSoftwareGl && arcRailTotalIndices > 0) outerGeo.setDrawRange(0, 0);
+    scene.add(compareArcRail);
+
+    anchorDiscA.position.set(ax, liftA, az);
+    anchorDiscB.position.set(bx, liftB, bz);
+    anchorDiscA.visible = !isFlagA;
+    anchorDiscB.visible = !isFlagB;
     arcBead.visible = true;
+    arcDrawProgress = isSoftwareGl ? 1 : 0;
   };
 
   let hoveredCode: string | null = null;
-  let stateRef = {
-    selectedCode: null as string | null,
-    compareA: null as string | null,
-    compareB: null as string | null,
-    compareArmed: false,
-  };
-  let cameraResetGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
-  let introStartedAt: number | null = isSoftwareGl ? 0 : null;
+  let lastArcSignature = '';
+  let lastDropCode: string | null = null;
+  let focusModeActive = false;
 
-  const syncVisualTargets = () => {
+  // Rhythmic Audit Wave state
+  let waveStartedAt: number | null = null;
+  let lastWaveTickSig = '';
+
+  let cameraGoalPos: THREE.Vector3 | null = null;
+  let cameraGoalTarget: THREE.Vector3 | null = null;
+
+  const flyCameraToCounty = (code: string) => {
+    const entry = counties.get(code);
+    if (!entry) return;
+    const h = getTargetHeightForMetric(entry.record, stateRef.heightMetric);
+    const [wx, wz] = toWorldXZ(entry.pathMeta.cx, entry.pathMeta.cy);
+    const aspectScale = camera.aspect < 0.85 ? 1.12 : 0.92;
+    const metricScale = stateRef.heightMetric === 'kes' ? 1.14 : 1.0;
+    _camGoalTarget.set(wx, h * 0.6 + 0.24, wz);
+    _camGoalPos
+      .copy(_camGoalTarget)
+      .addScaledVector(LOCKED_CAM_DIR, 6.6 * aspectScale * metricScale);
+    cameraGoalTarget = _camGoalTarget.clone();
+    cameraGoalPos = _camGoalPos.clone();
+  };
+
+  const flyCameraToPair = (aCode: string, bCode: string) => {
+    const eA = counties.get(aCode);
+    const eB = counties.get(bCode);
+    if (!eA || !eB) return;
+    const [ax, az] = toWorldXZ(eA.pathMeta.cx, eA.pathMeta.cy);
+    const [bx, bz] = toWorldXZ(eB.pathMeta.cx, eB.pathMeta.cy);
+    const mx = (ax + bx) / 2;
+    const mz = (az + bz) / 2;
+    const span = Math.hypot(bx - ax, bz - az);
+    const aspectScale = camera.aspect < 0.85 ? Math.max(1.06, 0.84 / Math.max(0.45, camera.aspect)) : 0.92;
+    const metricScale = stateRef.heightMetric === 'kes' ? 1.1 : 1.0;
+    const dist = THREE.MathUtils.clamp((5.9 + span * 1.4) * aspectScale * metricScale, 6.4, 19.5);
+    _camGoalTarget.set(mx, 0.65, mz);
+    _camGoalPos.copy(_camGoalTarget).addScaledVector(LOCKED_CAM_DIR, dist);
+    cameraGoalTarget = _camGoalTarget.clone();
+    cameraGoalPos = _camGoalPos.clone();
+  };
+
+  const syncVisualTargets = (triggerDrop = false) => {
     let haloTarget: CountyEntry | null = null;
+    const hasComparePair = Boolean(
+      stateRef.compareA && stateRef.compareB && stateRef.compareA !== stateRef.compareB,
+    );
+    const hasFocus = focusModeActive || hasComparePair || stateRef.compareArmed;
+    const isFiltering = stateRef.legendFilter !== 'all';
 
     for (const entry of counties.values()) {
       const isSelected = entry.code === stateRef.selectedCode;
       const isA = entry.code === stateRef.compareA;
       const isB = entry.code === stateRef.compareB;
       const isHovered = entry.code === hoveredCode;
-      const isUnsubmitted = entry.material.map !== null;
+      const isUnsubmitted = entry.topMat.map !== null;
+      const matchesFilter = !isFiltering || entry.bucket === stateRef.legendFilter;
+      const fullHeight = getTargetHeightForMetric(entry.record, stateRef.heightMetric);
 
-      if (isA || isB) {
-        entry.material.color.setHex(0x8c2d19);
-        entry.edgeMat.color.setHex(0xfbf9f5);
-        entry.edgeMat.opacity = 0.95;
-        entry.targetY = 0.25;
-        if (isA) haloTarget = entry;
-      } else if (isSelected) {
-        entry.material.color.setHex(isUnsubmitted ? 0x6b778a : 0x0a6c74);
-        entry.edgeMat.color.setHex(0xfbf9f5);
-        entry.edgeMat.opacity = 0.95;
-        entry.targetY = 0.2;
-        haloTarget = entry;
-      } else if (isHovered) {
-        entry.material.color
-          .setHex(isUnsubmitted ? 0xffffff : entry.baseColor)
-          .offsetHSL(0, 0.05, 0.08);
-        entry.edgeMat.color.setHex(0xb69553);
-        entry.edgeMat.opacity = 0.95;
-        entry.targetY = 0.17;
-      } else {
-        entry.material.color.setHex(isUnsubmitted ? 0xffffff : entry.baseColor);
-        entry.edgeMat.color.setHex(0x8c6d32);
-        entry.edgeMat.opacity = 0.5;
+      if (!matchesFilter) {
+        // Legend spotlight: flatten non-matching counties into subtle parchment silhouettes
+        entry.targetHeight = 0.08;
         entry.targetY = 0;
+        entry.targetColor.setHex(FILTER_MUTED_HEX);
+        entry.edgeMat.color.setHex(0xb8b0a1);
+        entry.edgeMat.opacity = 0.25;
+        entry.targetEmissive = 0;
+      } else {
+        entry.targetHeight = fullHeight;
+        if (isA || isB) {
+          entry.targetColor.setHex(TERRACOTTA_HEX);
+          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.opacity = 0.95;
+          entry.targetY = 0.34;
+          entry.targetEmissive = 0.14;
+          if (isA) haloTarget = entry;
+        } else if (isSelected) {
+          entry.targetColor.setHex(isUnsubmitted ? 0x67778e : VERDIGRIS_SELECT_HEX);
+          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.opacity = 0.92;
+          entry.targetY = 0.28;
+          entry.targetEmissive = 0.1;
+          haloTarget = entry;
+        } else if (isHovered) {
+          _tmpColor.setHex(isUnsubmitted ? 0xe3dfd7 : entry.baseColor).offsetHSL(0, 0.06, 0.1);
+          entry.targetColor.copy(_tmpColor);
+          entry.edgeMat.color.setHex(0x0e1013);
+          entry.edgeMat.opacity = 0.85;
+          entry.targetY = 0.18;
+          entry.targetEmissive = 0.06;
+        } else if (hasFocus && !isFiltering) {
+          _tmpColor.setHex(isUnsubmitted ? 0xc2bcb0 : entry.baseColor);
+          _targetColor.setHex(SPOTLIGHT_DIM_HEX);
+          entry.targetColor.copy(_tmpColor).lerp(_targetColor, 0.56);
+          entry.edgeMat.color.setHex(0x5b5142);
+          entry.edgeMat.opacity = 0.28;
+          entry.targetY = 0;
+          entry.targetEmissive = 0;
+        } else {
+          entry.targetColor.setHex(isUnsubmitted ? 0xffffff : entry.baseColor);
+          entry.edgeMat.color.setHex(0x3b3123);
+          entry.edgeMat.opacity = isFiltering ? 0.82 : 0.44;
+          entry.targetY = isFiltering ? 0.14 : 0;
+          entry.targetEmissive = 0;
+        }
       }
 
-      if ((isSelected || isA || isB) && !entry.landmark) {
+      if ((isSelected || isA || isB) && matchesFilter && !entry.landmark) {
         const [ax, az] = toWorldXZ(entry.pathMeta.cx, entry.pathMeta.cy);
         const lm = createCountyLandmark(entry.code, sharedMaterials);
-        lm.position.set(ax, entry.baseHeight + 0.018, az);
+        lm.position.set(ax, entry.currentHeight + 0.022, az);
         lm.scale.setScalar(0.001);
         entry.group.add(lm);
         entry.landmark = lm;
@@ -709,24 +1066,56 @@ export function mountCountiesScene3D(
       }
 
       if (entry.landmark) {
-        entry.landmarkTargetScale =
-          isSelected || isA || isB ? 1.3 : FLAGSHIP_CODES.has(entry.code) ? 0.95 : 0;
+        const isActive = (isSelected || isA || isB) && matchesFilter;
+        const isFlagship = FLAGSHIP_CODES.has(entry.code);
+        entry.landmarkTargetScale = !matchesFilter
+          ? 0
+          : isFlagship
+            ? isActive
+              ? 1.12
+              : hasFocus && !isFiltering
+                ? 0.78
+                : 1.0
+            : isActive
+              ? 1.18
+              : 0;
       }
     }
 
-    if (haloTarget) {
+    const dropTargetCode = stateRef.compareB ?? stateRef.selectedCode;
+    if (triggerDrop && dropTargetCode && dropTargetCode !== lastDropCode) {
+      lastDropCode = dropTargetCode;
+      const dropEntry = counties.get(dropTargetCode);
+      if (
+        dropEntry &&
+        !isSoftwareGl &&
+        !FLAGSHIP_CODES.has(dropTargetCode) &&
+        (!isFiltering || dropEntry.bucket === stateRef.legendFilter)
+      ) {
+        dropEntry.pinDropOffset = 0.68;
+        dropEntry.pinDropVel = -1.2;
+        const [rx, rz] = toWorldXZ(dropEntry.pathMeta.cx, dropEntry.pathMeta.cy);
+        dropRipple.position.set(rx, dropEntry.targetHeight + dropEntry.targetY + 0.04, rz);
+        dropRipple.visible = true;
+        rippleProgress = 0;
+      }
+    }
+
+    if (haloTarget && !FLAGSHIP_CODES.has(haloTarget.code)) {
       const [hx, hz] = toWorldXZ(haloTarget.pathMeta.cx, haloTarget.pathMeta.cy);
-      selectionHalo.position.set(hx, haloTarget.baseHeight + haloTarget.targetY + 0.032, hz);
+      selectionHalo.position.set(hx, haloTarget.targetHeight + haloTarget.targetY + 0.038, hz);
       selectionHalo.visible = true;
     } else {
       selectionHalo.visible = false;
     }
 
-    rebuildArc(stateRef.compareA, stateRef.compareB);
+    const arcSig = `${stateRef.compareA ?? ''}:${stateRef.compareB ?? ''}:${stateRef.heightMetric}`;
+    if (arcSig !== lastArcSignature) {
+      lastArcSignature = arcSig;
+      rebuildArc(stateRef.compareA, stateRef.compareB, stateRef.heightMetric);
+    }
   };
 
-  // Emit projected screen-space pin coordinates for small-county clarity
-  const projVec = new THREE.Vector3();
   let lastPinSignature = '';
   const emitProjectedPins = () => {
     if (!callbacks.onProjectedPins) return;
@@ -759,16 +1148,29 @@ export function mountCountiesScene3D(
     for (const c of candidates) {
       const entry = counties.get(c.code);
       if (!entry) continue;
+      if (stateRef.legendFilter !== 'all' && entry.bucket !== stateRef.legendFilter) continue;
       const [wx, wz] = toWorldXZ(entry.pathMeta.cx, entry.pathMeta.cy);
-      const liftY = entry.currentY + entry.baseHeight + (entry.landmark ? 0.44 : 0.18);
-      projVec.set(wx, liftY, wz).project(camera);
+      const isFlagship = FLAGSHIP_CODES.has(c.code);
+      const topRef =
+        entry.currentHeight +
+        (entry.landmark
+          ? (isFlagship ? 0.8 : 0.56) * Math.max(0.6, entry.landmarkScale)
+          : 0.24);
+      const liftY = entry.currentY + topRef;
+      _projVec.set(wx, liftY, wz).project(camera);
       const visible =
-        projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 0.96 && Math.abs(projVec.y) <= 0.94;
+        _projVec.z >= -1 &&
+        _projVec.z <= 1 &&
+        Math.abs(_projVec.x) <= 0.96 &&
+        Math.abs(_projVec.y) <= 0.94;
+      const px = Math.round(((_projVec.x + 1) / 2) * w);
+      const py = Math.round(((-_projVec.y + 1) / 2) * h);
+      const padX = Math.min(72, w * 0.18);
       pins.push({
         code: c.code,
         role: c.role,
-        x: Math.round(((projVec.x + 1) / 2) * w),
-        y: Math.round(((-projVec.y + 1) / 2) * h),
+        x: Math.round(Math.max(padX, Math.min(w - padX, px))),
+        y: Math.round(Math.max(46, Math.min(h - 14, py))),
         visible,
       });
     }
@@ -805,7 +1207,7 @@ export function mountCountiesScene3D(
   };
 
   const requestRender = () => {
-    if (disposed || !inViewport) return;
+    if (disposed) return;
     if (renderBusy) {
       renderDirty = true;
       return;
@@ -813,81 +1215,191 @@ export function mountCountiesScene3D(
     renderBusy = true;
     frameId = requestAnimationFrame(() => {
       renderBusy = false;
-      if (disposed || !inViewport) return;
+      if (disposed) return;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
       let stillMoving = false;
 
-      // 1-shot architectural relief extrusion settle on first scroll-into-view
-      if (introStartedAt === null && !isSoftwareGl) {
-        introStartedAt = now;
-      }
-      const introElapsed = introStartedAt ? (now - introStartedAt) / 1000 : 10;
-
-      for (const entry of counties.values()) {
-        if (!isSoftwareGl && entry.riseProgress < 1) {
-          const localT = Math.max(0, Math.min(1, (introElapsed - entry.riseDelay) / 0.55));
-          const eased = 1 - Math.pow(1 - localT, 3);
-          entry.riseProgress = localT;
-          entry.group.scale.y = 0.08 + eased * 0.92;
-          stillMoving = true;
-        }
-        if (Math.abs(entry.currentY - entry.targetY) > 0.002) {
-          entry.currentY = THREE.MathUtils.damp(entry.currentY, entry.targetY, 12, dt);
-          entry.group.position.y = entry.currentY;
-          stillMoving = true;
-        }
-        if (entry.landmark && Math.abs(entry.landmarkScale - entry.landmarkTargetScale) > 0.005) {
-          entry.landmarkScale = THREE.MathUtils.damp(
-            entry.landmarkScale,
-            entry.landmarkTargetScale,
-            10,
-            dt,
-          );
-          entry.landmark.scale.setScalar(0.32 * Math.max(0.001, entry.landmarkScale));
-          stillMoving = true;
-        }
-      }
-
-      // Gentle halo pulse + caliper bead slide while active
-      if (selectionHalo.visible && !isSoftwareGl) {
-        const pulse = 1 + Math.sin(now * 0.004) * 0.14;
-        selectionHalo.scale.setScalar(pulse);
-        haloMat.opacity = 0.45 + (1 - (pulse - 0.86) / 0.28) * 0.42;
-        stillMoving = true;
-      }
-      if (compareCurve && arcBead.visible && !isSoftwareGl) {
-        const t = (Math.sin(now * 0.0018) + 1) / 2;
-        arcBead.position.copy(compareCurve.getPoint(t));
-        stillMoving = true;
-      } else if (compareCurve && arcBead.visible) {
-        arcBead.position.copy(compareCurve.getPoint(0.5));
-      }
-
-      // Smooth camera reset flight
-      if (cameraResetGoal) {
-        camera.position.lerp(cameraResetGoal.pos, 0.12);
-        controls.target.lerp(cameraResetGoal.target, 0.12);
-        if (
-          camera.position.distanceTo(cameraResetGoal.pos) < 0.04 &&
-          controls.target.distanceTo(cameraResetGoal.target) < 0.02
-        ) {
-          camera.position.copy(cameraResetGoal.pos);
-          controls.target.copy(cameraResetGoal.target);
-          cameraResetGoal = null;
+      // Active rhythmic Audit Wave calculation
+      let waveElapsed: number | null = null;
+      let waveRevealed = 0;
+      if (waveStartedAt !== null) {
+        waveElapsed = (now - waveStartedAt) / 1000;
+        if (waveElapsed > 2.55) {
+          waveStartedAt = null;
+          waveElapsed = null;
+          if (callbacks.onAuditSweepTick && lastWaveTickSig !== 'done') {
+            lastWaveTickSig = 'done';
+            callbacks.onAuditSweepTick({ active: false, phase: 'done', revealed: 47 });
+          }
         } else {
           stillMoving = true;
         }
       }
 
-      controls.update();
+      for (const entry of counties.values()) {
+        // Compute current desired height (allowing Audit Wave override during replay)
+        let desiredH = entry.targetHeight;
+        if (waveElapsed !== null) {
+          const localT = THREE.MathUtils.clamp((waveElapsed - entry.waveDelay) / 0.42, 0, 1);
+          const eased = 1 - Math.pow(1 - localT, 3);
+          desiredH = 0.05 + eased * Math.max(0.03, entry.targetHeight - 0.05);
+          if (localT > 0.1) waveRevealed += 1;
+        }
+
+        if (Math.abs(entry.currentHeight - desiredH) > 0.002) {
+          if (waveElapsed !== null || isSoftwareGl) {
+            entry.currentHeight = desiredH;
+          } else {
+            entry.currentHeight = THREE.MathUtils.damp(entry.currentHeight, desiredH, 9.5, dt);
+            stillMoving = true;
+          }
+          entry.bodyGroup.scale.y = Math.max(0.05, entry.currentHeight / entry.baseHeight);
+        }
+
+        if (Math.abs(entry.currentY - entry.targetY) > 0.002) {
+          entry.currentY = THREE.MathUtils.damp(entry.currentY, entry.targetY, 11, dt);
+          entry.group.position.y = entry.currentY;
+          stillMoving = true;
+        }
+
+        const cDiff =
+          Math.abs(entry.currentColor.r - entry.targetColor.r) +
+          Math.abs(entry.currentColor.g - entry.targetColor.g) +
+          Math.abs(entry.currentColor.b - entry.targetColor.b);
+        if (cDiff > 0.006 || Math.abs(entry.currentEmissive - entry.targetEmissive) > 0.006) {
+          const lerpAmt = isSoftwareGl ? 1 : 1 - Math.exp(-9 * dt);
+          entry.currentColor.lerp(entry.targetColor, lerpAmt);
+          entry.topMat.color.copy(entry.currentColor);
+          _sideColor.copy(entry.currentColor).multiplyScalar(0.62);
+          entry.sideMat.color.copy(_sideColor);
+
+          entry.currentEmissive = THREE.MathUtils.damp(
+            entry.currentEmissive,
+            entry.targetEmissive,
+            10,
+            dt,
+          );
+          entry.topMat.emissive.copy(entry.currentColor);
+          entry.topMat.emissiveIntensity = entry.currentEmissive;
+          entry.sideMat.emissive.copy(_sideColor);
+          entry.sideMat.emissiveIntensity = entry.currentEmissive * 0.5;
+          if (!isSoftwareGl) stillMoving = true;
+        }
+
+        if (entry.landmark) {
+          if (Math.abs(entry.landmarkScale - entry.landmarkTargetScale) > 0.005) {
+            entry.landmarkScale = THREE.MathUtils.damp(
+              entry.landmarkScale,
+              entry.landmarkTargetScale,
+              10,
+              dt,
+            );
+            entry.landmark.scale.setScalar(0.42 * Math.max(0.001, entry.landmarkScale));
+            stillMoving = true;
+          }
+          if (Math.abs(entry.pinDropOffset) > 0.003 || Math.abs(entry.pinDropVel) > 0.01) {
+            const force = -165 * entry.pinDropOffset - 17 * entry.pinDropVel;
+            entry.pinDropVel += force * dt;
+            entry.pinDropOffset += entry.pinDropVel * dt;
+            if (entry.pinDropOffset < 0) {
+              entry.pinDropOffset = 0;
+              entry.pinDropVel = -entry.pinDropVel * 0.28;
+            }
+            stillMoving = true;
+          }
+          // Ride landmark cleanly atop morphing county roof without stretching vertically
+          entry.landmark.position.y = entry.currentHeight + 0.022 + entry.pinDropOffset;
+        }
+      }
+
+      if (waveElapsed !== null && callbacks.onAuditSweepTick) {
+        const phase: AuditSweepTick['phase'] =
+          waveElapsed < 0.72
+            ? 'exceeded'
+            : waveElapsed < 1.72
+              ? 'shortfall'
+              : 'not_submitted';
+        const sig = `${phase}:${waveRevealed}`;
+        if (sig !== lastWaveTickSig) {
+          lastWaveTickSig = sig;
+          callbacks.onAuditSweepTick({ active: true, phase, revealed: waveRevealed });
+        }
+      }
+
+      if (dropRipple.visible && rippleProgress < 1 && !isSoftwareGl) {
+        rippleProgress = Math.min(1, rippleProgress + dt * 1.9);
+        const eased = 1 - Math.pow(1 - rippleProgress, 3);
+        dropRipple.scale.setScalar(0.8 + eased * 2.8);
+        rippleMat.opacity = (1 - eased) * 0.85;
+        stillMoving = true;
+        if (rippleProgress >= 1) dropRipple.visible = false;
+      }
+
+      if (selectionHalo.visible && !isSoftwareGl) {
+        const pulse = 1 + Math.sin(now * 0.0042) * 0.14;
+        selectionHalo.scale.setScalar(pulse);
+        haloMat.opacity = 0.42 + (1 - (pulse - 0.86) / 0.28) * 0.46;
+        stillMoving = true;
+      }
+
+      if (compareArc && compareCurve && arcBead.visible) {
+        if (!isSoftwareGl && arcDrawProgress < 1) {
+          arcDrawProgress = Math.min(1, arcDrawProgress + dt * 2.25);
+          const eased = 1 - Math.pow(1 - arcDrawProgress, 3);
+          const count = Math.floor(arcTotalIndices * eased);
+          compareArc.geometry.setDrawRange(0, Math.floor(count / 3) * 3);
+          if (compareArcRail) {
+            const rCount = Math.floor(arcRailTotalIndices * eased);
+            compareArcRail.geometry.setDrawRange(0, Math.floor(rCount / 3) * 3);
+          }
+          arcBead.position.copy(compareCurve.getPoint(eased));
+          stillMoving = true;
+        } else if (!isSoftwareGl) {
+          const t = (Math.sin(now * 0.0018) + 1) / 2;
+          arcBead.position.copy(compareCurve.getPoint(t));
+          stillMoving = true;
+        } else {
+          arcBead.position.copy(compareCurve.getPoint(0.5));
+        }
+      }
+
+      if (cameraGoalPos && cameraGoalTarget) {
+        if (isSoftwareGl) {
+          camera.position.copy(cameraGoalPos);
+          currentTarget.copy(cameraGoalTarget);
+          cameraGoalPos = null;
+          cameraGoalTarget = null;
+        } else {
+          const lambda = 6.0;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraGoalPos.x, lambda, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, cameraGoalPos.y, lambda, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, cameraGoalPos.z, lambda, dt);
+          currentTarget.x = THREE.MathUtils.damp(currentTarget.x, cameraGoalTarget.x, lambda, dt);
+          currentTarget.y = THREE.MathUtils.damp(currentTarget.y, cameraGoalTarget.y, lambda, dt);
+          currentTarget.z = THREE.MathUtils.damp(currentTarget.z, cameraGoalTarget.z, lambda, dt);
+          if (
+            camera.position.distanceTo(cameraGoalPos) < 0.04 &&
+            currentTarget.distanceTo(cameraGoalTarget) < 0.02
+          ) {
+            camera.position.copy(cameraGoalPos);
+            currentTarget.copy(cameraGoalTarget);
+            cameraGoalPos = null;
+            cameraGoalTarget = null;
+          } else {
+            stillMoving = true;
+          }
+        }
+      }
+
+      camera.lookAt(currentTarget);
       renderer.render(scene, camera);
       emitProjectedPins();
 
       const finish = () => {
-        if (renderDirty || stillMoving) {
+        if (inViewport && (renderDirty || stillMoving)) {
           renderDirty = false;
           requestRender();
         }
@@ -897,17 +1409,32 @@ export function mountCountiesScene3D(
     });
   };
 
-  controls.addEventListener('change', requestRender);
-  controls.addEventListener('start', () => {
-    cameraResetGoal = null;
-  });
+  const applyResize = () => {
+    if (disposed) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w < 40 || h < 40) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    computeDefaultPose(w / h, stateRef.heightMetric, defaultCamGoal, defaultTargetGoal);
+    if (!focusModeActive && !cameraGoalPos) {
+      camera.position.copy(defaultCamGoal);
+      currentTarget.copy(defaultTargetGoal);
+      camera.lookAt(currentTarget);
+    }
+    requestRender();
+  };
+
+  const ro = new ResizeObserver(applyResize);
+  ro.observe(container);
 
   const io = new IntersectionObserver(
     (entries) => {
       inViewport = entries.some((e) => e.isIntersecting);
       if (inViewport) requestRender();
     },
-    { threshold: 0.08 },
+    { threshold: 0.02 },
   );
   io.observe(container);
 
@@ -932,8 +1459,8 @@ export function mountCountiesScene3D(
     const hit = getHitCode(e.clientX, e.clientY);
     if (hit !== hoveredCode) {
       hoveredCode = hit;
-      renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
-      syncVisualTargets();
+      renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
+      syncVisualTargets(false);
       callbacks.onHoverCounty(hit);
       requestRender();
     }
@@ -947,76 +1474,134 @@ export function mountCountiesScene3D(
     if (!pointerDownPos) return;
     const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
     pointerDownPos = null;
-    if (dist > 6) return;
+    if (dist > 10) return;
     const hit = getHitCode(e.clientX, e.clientY);
     if (hit) callbacks.onSelectCounty(hit);
-  };
-
-  const onResize = () => {
-    if (disposed) return;
-    const w = Math.max(300, container.clientWidth);
-    const h = Math.max(320, container.clientHeight);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    requestRender();
   };
 
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('resize', onResize);
 
-  syncVisualTargets();
+  if (!isSoftwareGl) {
+    renderer.compile(scene, camera);
+  }
+
+  syncVisualTargets(false);
+  renderer.render(scene, camera);
+  emitProjectedPins();
   requestRender();
 
   return {
     updateState(next) {
-      stateRef = next;
-      syncVisualTargets();
+      const prevSel = stateRef.selectedCode;
+      const prevB = stateRef.compareB;
+      const prevMetric = stateRef.heightMetric;
+      const prevFilter = stateRef.legendFilter;
+      stateRef = {
+        selectedCode: next.selectedCode,
+        compareA: next.compareA,
+        compareB: next.compareB,
+        compareArmed: next.compareArmed,
+        heightMetric: next.heightMetric,
+        legendFilter: next.legendFilter,
+      };
+      const hasPair = Boolean(next.compareA && next.compareB && next.compareA !== next.compareB);
+
+      if (next.focusCamera) {
+        focusModeActive = true;
+        if (hasPair && next.compareA && next.compareB) {
+          flyCameraToPair(next.compareA, next.compareB);
+        } else if (next.selectedCode) {
+          flyCameraToCounty(next.selectedCode);
+        }
+      } else if (hasPair && next.compareA && next.compareB && next.compareB !== prevB) {
+        focusModeActive = true;
+        flyCameraToPair(next.compareA, next.compareB);
+      } else if (next.heightMetric !== prevMetric && !focusModeActive) {
+        computeDefaultPose(camera.aspect, next.heightMetric, defaultCamGoal, defaultTargetGoal);
+        cameraGoalPos = defaultCamGoal.clone();
+        cameraGoalTarget = defaultTargetGoal.clone();
+      } else if (next.legendFilter !== prevFilter && next.legendFilter !== 'all' && !hasPair) {
+        focusModeActive = false;
+        computeDefaultPose(camera.aspect, next.heightMetric, defaultCamGoal, defaultTargetGoal);
+        cameraGoalPos = defaultCamGoal.clone();
+        cameraGoalTarget = defaultTargetGoal.clone();
+      }
+
+      const selectionChanged =
+        (next.focusCamera && next.selectedCode !== prevSel) || (hasPair && next.compareB !== prevB);
+      syncVisualTargets(selectionChanged);
+      requestRender();
+    },
+    replayAuditWave() {
+      if (isSoftwareGl) return;
+      focusModeActive = false;
+      computeDefaultPose(camera.aspect, stateRef.heightMetric, defaultCamGoal, defaultTargetGoal);
+      cameraGoalPos = defaultCamGoal.clone();
+      cameraGoalTarget = defaultTargetGoal.clone();
+      waveStartedAt = performance.now();
+      lastWaveTickSig = '';
+      for (const entry of counties.values()) {
+        entry.currentHeight = 0.05;
+        entry.bodyGroup.scale.y = Math.max(0.05, 0.05 / entry.baseHeight);
+      }
+      syncVisualTargets(false);
+      requestRender();
+    },
+    zoomBy(factor: number) {
+      const basePos = cameraGoalPos ?? camera.position;
+      const baseTarget = cameraGoalTarget ?? currentTarget;
+      const currentDist = basePos.distanceTo(baseTarget);
+      const minDist = 3.8;
+      const maxDist = Math.max(18.0, defaultCamGoal.distanceTo(defaultTargetGoal) * 1.18);
+      const nextDist = THREE.MathUtils.clamp(currentDist * factor, minDist, maxDist);
+      cameraGoalTarget = baseTarget.clone();
+      cameraGoalPos = baseTarget.clone().addScaledVector(LOCKED_CAM_DIR, nextDist);
       requestRender();
     },
     resetView() {
-      cameraResetGoal = {
-        pos: DEFAULT_CAM_POS.clone(),
-        target: DEFAULT_TARGET.clone(),
-      };
+      focusModeActive = false;
+      computeDefaultPose(camera.aspect, stateRef.heightMetric, defaultCamGoal, defaultTargetGoal);
+      cameraGoalPos = defaultCamGoal.clone();
+      cameraGoalTarget = defaultTargetGoal.clone();
+      syncVisualTargets(false);
       requestRender();
     },
     dispose() {
       disposed = true;
       cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
+      ro.disconnect();
       io.disconnect();
-      controls.dispose();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLostEvent);
-      window.removeEventListener('resize', onResize);
 
       if (compareArc) compareArc.geometry.dispose();
+      if (compareArcRail) compareArcRail.geometry.dispose();
+      arcCoreMat.dispose();
+      arcRailMat.dispose();
       arcBead.geometry.dispose();
+      anchorDiscGeo.dispose();
       haloGeo.dispose();
       haloMat.dispose();
-      gridGeo.dispose();
-      gridMat.dispose();
-      basePlateMat.dispose();
-      obsidianMat.dispose();
+      rippleGeo.dispose();
+      rippleMat.dispose();
+      shadowFloor.geometry.dispose();
+      shadowFloorMat.dispose();
+      turkGeo.dispose();
+      turkMat.dispose();
       hatchTex.dispose();
-      grainTex.dispose();
-
-      plinthGroup.traverse((o) => {
-        if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
-          o.geometry.dispose();
-        }
-      });
+      ceramicBump.dispose();
 
       for (const entry of counties.values()) {
         for (const m of entry.meshes) m.geometry.dispose();
         for (const e of entry.edgeLines) e.geometry.dispose();
         entry.edgeMat.dispose();
-        entry.material.dispose();
+        entry.topMat.dispose();
+        entry.sideMat.dispose();
         if (entry.landmark) disposeLandmarkGroup(entry.landmark);
       }
       Object.values(sharedMaterials).forEach((m) => m.dispose());
