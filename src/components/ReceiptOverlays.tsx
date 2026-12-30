@@ -227,7 +227,7 @@ export function TearOffLightbox({
               type="button"
               onClick={handleDismiss}
               aria-label={copy.closeLabel}
-              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
+              className="folio-tab-inactive flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -277,7 +277,7 @@ export function TearOffLightbox({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] overflow-hidden rounded-2xl border border-[#0E1013] bg-[#FFFFFF] py-1"
+                    className="paper-sheet absolute bottom-[calc(100%+6px)] left-0 z-20 min-w-[248px] overflow-hidden rounded-2xl border border-[#4A3823]/75 bg-[#FFFFFF] py-1"
                   >
                     {specimen.canShare ? (
                       <a
@@ -347,13 +347,13 @@ export function TearOffLightbox({
                 <a
                   href={pngState.dataUrl}
                   download={`kenya-receipt-${specimen.id}.png`}
-                  className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#0E1013] bg-[#FFFFFF] px-4 text-[12px] font-semibold text-[#0E1013] hover:bg-[#F4F0E8]"
+                  className="folio-tab-inactive font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[12px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.downloadPng}</span>
                 </a>
               ) : (
-                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DCD5C9] bg-[#F4F0E8] px-4 text-[12px] text-[#5C626E]">
+                <span className="font-mono-tech inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#DFD3BC] bg-[#F4F0E8] px-4 text-[12px] text-[#6B5A45]">
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{copy.downloadPng}</span>
                 </span>
@@ -362,7 +362,7 @@ export function TearOffLightbox({
               <button
                 type="button"
                 onClick={handleCopyCitation}
-                className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-4 text-[12px] font-medium text-[#0E1013] hover:border-[#0E1013]"
+                className="folio-tab-inactive font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[12px] font-medium transition-[color,background-color,border-color,box-shadow] duration-200"
               >
                 {copiedCitation ? (
                   <>
@@ -630,7 +630,7 @@ export function MobileClaimDeskDialog({
             type="button"
             onClick={onClose}
             aria-label={copy.closeLabel}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] transition-colors hover:border-[#0E1013]"
+            className="folio-tab-inactive flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

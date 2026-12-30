@@ -322,7 +322,7 @@ export function App() {
                   type="button"
                   onClick={() => setLang((l) => (l === 'en' ? 'sw' : 'en'))}
                   aria-label={copy.langSwitchAria}
-                  className="font-mono-tech flex min-h-[44px] min-w-[68px] cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-3 text-[11px] font-semibold text-[#0E1013] hover:border-[#0E1013]"
+                  className="folio-tab-inactive font-mono-tech flex min-h-[44px] min-w-[68px] cursor-pointer items-center justify-center rounded-full px-3 text-[11px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
                 >
                   <span className={lang === 'en' ? 'text-[#8C2D19]' : 'text-[#5C626E]'}>EN</span>
                   <span className="mx-1 text-[#DCD5C9]" aria-hidden="true">

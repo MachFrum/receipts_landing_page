@@ -189,7 +189,7 @@ export function ClosingColophon({
       >
         {infoModal && (
           <div>
-            <div className="flex items-center justify-between gap-3 border-b border-[#0E1013] bg-[#FAF6EE] px-5 py-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[#4A3823]/75 bg-[#FAF6EE] px-5 py-3.5">
               <h3 className="font-display text-[1.2rem] font-bold text-[#0E1013]">
                 {modalTitle}
               </h3>
@@ -197,7 +197,7 @@ export function ClosingColophon({
                 type="button"
                 onClick={() => setInfoModal(null)}
                 aria-label={copy.closeLabel}
-                className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-full border border-[#DCD5C9] bg-[#FFFFFF] text-[#0E1013] hover:border-[#0E1013]"
+                className="folio-tab-inactive inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -219,7 +219,7 @@ export function ClosingColophon({
                   onClick={() => setInfoModal(null)}
                   className={
                     infoModal === 'counties'
-                      ? 'font-mono-tech min-h-[44px] cursor-pointer rounded-full border border-[#DCD5C9] bg-[#FFFFFF] px-5 text-[11.5px] font-semibold text-[#0E1013] hover:border-[#0E1013]'
+                      ? 'folio-tab-inactive font-mono-tech min-h-[44px] cursor-pointer rounded-full px-5 text-[11.5px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200'
                       : 'font-mono-tech min-h-[44px] cursor-pointer rounded-full bg-[#8C2D19] px-6 text-[11.5px] font-semibold text-[#FDFBF7]'
                   }
                 >

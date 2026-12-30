@@ -169,10 +169,10 @@ export function AbstentionBand({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelect(item.id)}
-                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full border px-4 text-[11px] whitespace-nowrap transition-colors ${
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full px-4 text-[11px] whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200 ${
                         isActive
-                          ? 'border-[#9AA8C7] bg-[#1B1E23] font-semibold text-[#F4F0E8]'
-                          : 'border-[#2C313A] bg-[#121417] text-[#A6ACB8] hover:text-[#F4F0E8]'
+                          ? 'folio-tab-dark-active font-semibold'
+                          : 'folio-tab-dark-inactive font-medium'
                       }`}
                     >
                       <span className="mr-1.5 text-[#E07A68]">{item.deckIndex}</span>

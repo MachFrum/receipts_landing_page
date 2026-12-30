@@ -226,7 +226,7 @@ export function RegistryAccessFaq({
         </div>
 
         {/* Block B: Razor-lean 3-Tier Access Ledger & Waitlist */}
-        <div className="mt-16 border-t border-[#0E1013] pt-12">
+        <div className="mt-16 border-t border-[#4A3823]/30 pt-12">
           <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
             {copy.tiersEyebrow}
           </p>
@@ -284,7 +284,7 @@ export function RegistryAccessFaq({
               <button
                 type="button"
                 onClick={() => handleJoinTier('analyst-pro')}
-                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
+                className="folio-tab-inactive font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full text-[11.5px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
               >
                 {copy.tierCtaWaitlist}
               </button>
@@ -311,7 +311,7 @@ export function RegistryAccessFaq({
               <button
                 type="button"
                 onClick={() => handleJoinTier('civic-desk')}
-                className="font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full border border-[#0E1013] bg-[#FFFFFF] text-[11.5px] font-semibold text-[#0E1013] transition-colors hover:bg-[#0E1013] hover:text-[#FDFBF7]"
+                className="folio-tab-inactive font-mono-tech mt-5 min-h-[44px] w-full cursor-pointer rounded-full text-[11.5px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
               >
                 {copy.tierCtaWaitlist}
               </button>
@@ -345,7 +345,7 @@ export function RegistryAccessFaq({
                 </label>
               </div>
 
-              <div className="flex w-full max-w-md items-center gap-2 rounded-full border border-[#0E1013] bg-[#FFFFFF] py-1 pr-1 pl-4 transition-colors focus-within:border-[#8C2D19]">
+              <div className="flex w-full max-w-md items-center gap-2 rounded-full border border-[#C8B38C] bg-[#FFFFFF] py-1 pr-1 pl-4 transition-colors focus-within:border-[#8C2D19]">
                 <label htmlFor="waitlist-email" className="sr-only">
                   Email address
                 </label>
@@ -390,7 +390,7 @@ export function RegistryAccessFaq({
         </div>
 
         {/* Block C: Founder's Note + 2x3 Native <details> FAQ */}
-        <div className="mt-16 border-t border-[#0E1013] pt-12">
+        <div className="mt-16 border-t border-[#4A3823]/30 pt-12">
           <blockquote className="font-display max-w-3xl text-[1.4rem] leading-[1.3] font-medium text-[#0E1013] sm:text-[1.75rem]">
             “{copy.founderQuote}”
           </blockquote>

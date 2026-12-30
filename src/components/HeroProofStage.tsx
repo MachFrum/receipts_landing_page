@@ -292,20 +292,20 @@ export function HeroProofStage({
       )}
 
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
-        {/* 5 / 7 Asymmetric Broadside Grid inside first 100dvh — zero scroll pinning */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
-          {/* Left 5 Columns: Problem -> Solution + Forensic Light-Table Claim Desk */}
-          <div className="lg:col-span-5">
+        {/* Single-Focus Vertical Broadside Stack (matches mobile flow on desktop) */}
+        <div className="flex flex-col gap-10 sm:gap-12">
+          {/* Band 1: Centered Masthead & Forensic Light-Table Claim Desk */}
+          <div className="mx-auto w-full max-w-3xl text-center">
             <p className="font-mono-tech text-[11px] font-medium uppercase tracking-[0.08em] text-[#8C2D19]">
               {copy.heroEyebrow}
             </p>
             <h1
               id="hero-heading"
-              className="font-display hero-headline-v3 mt-2.5 font-bold text-[#0E1013]"
+              className="font-display hero-headline-v3 mx-auto mt-2.5 font-bold text-[#0E1013]"
             >
               {copy.heroH1}
             </h1>
-            <p className="font-body mt-3.5 max-w-[54ch] text-[1.05rem] leading-[1.52] text-[#3E434C] sm:text-[1.1rem]">
+            <p className="font-body mx-auto mt-3.5 max-w-[58ch] text-[1.05rem] leading-[1.52] text-[#3E434C] sm:text-[1.1rem]">
               {copy.heroSubhead}
             </p>
 
@@ -315,7 +315,7 @@ export function HeroProofStage({
               onSubmit={handleComposerSubmit}
               onMouseMove={handleDeskMouseMove}
               onMouseLeave={handleDeskMouseLeave}
-              className="paper-chamber paper-lamp-surface relative mt-5 overflow-hidden rounded-3xl p-5 transition-colors focus-within:border-[#8C2D19]"
+              className="paper-chamber paper-lamp-surface relative mt-6 overflow-hidden rounded-3xl p-5 text-left transition-colors focus-within:border-[#8C2D19]"
             >
               <div className="relative z-10 pb-2">
                 <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
@@ -361,7 +361,7 @@ export function HeroProofStage({
             {routeNotice && (
               <p
                 role="status"
-                className="font-mono-tech mt-2.5 rounded-2xl border border-[#8C2D19]/35 bg-[#F8EFEC] px-4 py-2 text-[11px] font-medium text-[#8C2D19]"
+                className="font-mono-tech mt-2.5 rounded-2xl border border-[#8C2D19]/35 bg-[#F8EFEC] px-4 py-2 text-left text-[11px] font-medium text-[#8C2D19]"
               >
                 {routeNotice}
               </p>
@@ -373,9 +373,9 @@ export function HeroProofStage({
             )}
           </div>
 
-          {/* Right 7 Columns: 3-Card Scan-Backed Physical Stacked Receipts */}
+          {/* Band 2: Full-Width Stretched 3-Card Scan-Backed Engraved Folio Stack */}
           <div
-            className="lg:col-span-7"
+            className="w-full"
             onKeyDown={handleStackKeyDown}
             onPointerDown={handleSwipeStart}
             onPointerUp={handleSwipeEnd}
@@ -396,10 +396,10 @@ export function HeroProofStage({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelectCard(item.id)}
-                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full border px-4 text-[11px] whitespace-nowrap transition-colors ${
+                      className={`font-mono-tech min-h-[44px] shrink-0 cursor-pointer rounded-full px-4 text-[11px] whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200 ${
                         isActive
-                          ? 'border-[#0E1013] bg-[#FFFFFF] font-semibold text-[#0E1013]'
-                          : 'border-[#DCD5C9] bg-[#F4F0E8] text-[#5C626E] hover:bg-[#FAF6EE] hover:text-[#0E1013]'
+                          ? 'folio-tab-active font-semibold'
+                          : 'folio-tab-inactive font-medium'
                       }`}
                     >
                       <span className="mr-1.5 text-[#8C2D19]">{item.deckIndex}</span>
@@ -413,36 +413,37 @@ export function HeroProofStage({
               </span>
             </div>
 
-            {/* Physical Stacked Cardstock Wrapper (crisp hairline edge offsets, numbered peeking sheets) */}
-            <div className="relative pr-4 pb-3 sm:pr-7 sm:pb-5">
-              {/* Peeking sheet +2 */}
+            {/* Physical Stacked Cardstock Wrapper (Front straight, back sheets fanned from bottom-left; extra clickable fan on desktop) */}
+            <div className="relative pt-7 pr-8 pb-2 sm:pt-16 sm:pr-14 sm:pb-3 lg:pt-[98px] lg:pr-16 lg:pb-3">
+              {/* Peeking sheet +2 (slightly more tilted, fans furthest out at top-right) */}
               <button
                 type="button"
                 aria-label={`${lang === 'sw' ? 'Vuta mbele' : 'Bring forward'} ${
-                  lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel
-                }`}
+                  nextTwo.deckIndex
+                } — ${lang === 'sw' ? nextTwo.tabLabelSw : nextTwo.tabLabel}`}
                 onClick={() => handleSelectCard(nextTwo.id)}
-                className="paper-sheet group absolute inset-y-3 right-0 left-3 flex cursor-pointer items-start justify-end rounded-3xl bg-[#EAE3D5] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-4 sm:left-5"
+                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[3.2deg] cursor-pointer rounded-3xl border border-[#6E5536] bg-[#E2D0AB] text-left shadow-[0_2px_8px_-2px_rgba(84,62,34,0.14)] transition-[transform,background-color] duration-200 hover:rotate-[4deg] hover:bg-[#EADAB9] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[2.3deg] sm:hover:rotate-[2.8deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[3.7deg] lg:hover:rotate-[4.2deg]"
               >
-                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
+                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] transition-colors group-hover:text-[#8C2D19] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
                   {nextTwo.deckIndex}
                 </span>
               </button>
-              {/* Peeking sheet +1 */}
+
+              {/* Peeking sheet +1 (tilted behind the straight front card) */}
               <button
                 type="button"
                 aria-label={`${lang === 'sw' ? 'Vuta mbele' : 'Bring forward'} ${
-                  lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel
-                }`}
+                  nextOne.deckIndex
+                } — ${lang === 'sw' ? nextOne.tabLabelSw : nextOne.tabLabel}`}
                 onClick={() => handleSelectCard(nextOne.id)}
-                className="paper-sheet group absolute inset-y-1.5 right-2 left-1.5 flex cursor-pointer items-start justify-end rounded-3xl bg-[#F4EFE5] p-2.5 transition-transform duration-200 hover:translate-x-[3px] sm:inset-y-2 sm:right-3.5 sm:left-2.5"
+                className="group absolute top-7 right-8 bottom-2 left-0 origin-bottom-left rotate-[1.6deg] cursor-pointer rounded-3xl border border-[#5E482E] bg-[#ECE0C3] text-left shadow-[0_2px_10px_-2px_rgba(84,62,34,0.16)] transition-[transform,background-color] duration-200 hover:rotate-[2.3deg] hover:bg-[#F3E8CE] sm:top-16 sm:right-14 sm:bottom-3 sm:rotate-[1.15deg] sm:hover:rotate-[1.65deg] lg:top-[98px] lg:right-16 lg:bottom-3 lg:rotate-[1.85deg] lg:hover:rotate-[2.35deg]"
               >
-                <span className="font-mono-tech text-[9.5px] font-semibold tracking-[0.06em] text-[#5C626E] transition-colors [writing-mode:vertical-rl] group-hover:text-[#8C2D19]">
+                <span className="font-mono-tech pointer-events-none absolute top-2.5 right-4 text-[10.5px] font-semibold tracking-[0.05em] text-[#5B4529] transition-colors group-hover:text-[#8C2D19] sm:top-3 sm:right-5 sm:text-[11px] lg:text-[12.5px]">
                   {nextOne.deckIndex}
                 </span>
               </button>
 
-              {/* Active Front Card */}
+              {/* Active Front Card — Flush Dark-Bordered Engraved Archival Folio */}
               <m.article
                 key={activeSpecimen.id}
                 initial={isLite ? false : { opacity: 0.9, y: 10, rotate: -0.35 }}
@@ -451,249 +452,448 @@ export function HeroProofStage({
                   duration: isLite ? 0 : 0.3,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="relative z-10 rounded-3xl border border-[#0E1013] bg-[#FFFFFF] p-4 sm:p-6"
-                style={{
-                  boxShadow:
-                    '1px 1px 0 #0E1013, 4px 4px 0 #F4F0E8, 5px 5px 0 #DCD5C9',
-                }}
+                className="proof-sheet-coat relative z-10 overflow-visible"
               >
-                {/* Docket meta + verdict stamp */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD5C9] pb-3">
-                  <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C626E]">
-                    <span className="font-semibold text-[#0E1013]">
-                      {activeSpecimen.dateStr}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span style={{ color: verdictHex }} className="font-semibold">
-                      {activeSpecimen.pageAnchor}
-                    </span>
-                    <span aria-hidden="true" className="hidden sm:inline">·</span>
-                    <span className="hidden sm:inline">{activeSpecimen.printedPageLabel}</span>
-                  </div>
-
-                  <m.div
-                    initial={isLite ? false : { opacity: 0, scale: 1.14 }}
-                    animate={showStamp ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.14 }}
-                    transition={
-                      isLite
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 460, damping: 28, mass: 0.8 }
-                    }
-                  >
-                    <VerdictStamp
-                      verdict={activeSpecimen.verdict}
-                      label={copy.verdictLabels[activeSpecimen.verdict]}
-                      angleDeg={activeSpecimen.stampAngleDeg}
+                {/* Aged manila folio body — rounded dark Oxford border is the clean outer edge */}
+                <div className="folio-paper-body relative overflow-hidden rounded-3xl px-5 pt-6 pb-5 pl-8 sm:px-8 sm:pt-8 sm:pb-7 sm:pl-12 lg:px-10 lg:pt-9 lg:pb-8 lg:pl-14">
+                  {/* Cotton-rag fiber texture (0 KB on Save-Data / lite mode) */}
+                  {!isLite && (
+                    <img
+                      src="/media/textures/sunlit-paper.webp"
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.4] mix-blend-multiply select-none"
                     />
-                  </m.div>
-                </div>
+                  )}
 
-                {/* Inner 2-pane split: Left claim & verbatim / Right real PDF scan + optical loupe */}
-                <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-12 md:items-start">
-                  <div className="md:col-span-5">
-                    <h2 className="font-display text-[1.26rem] leading-[1.22] font-semibold text-[#0E1013] sm:text-[1.4rem]">
-                      {renderClaimWithRedline(
-                        lang === 'sw' ? activeSpecimen.claimSw : activeSpecimen.claim,
-                        lang === 'en' ? activeSpecimen.redlineSpan : undefined,
-                        showRedline,
-                        isLite,
-                      )}
-                    </h2>
+                  {/* Recessed linen-weave mat framing the engraved print area */}
+                  <span
+                    aria-hidden="true"
+                    className="engraving-linen-mat pointer-events-none absolute inset-0"
+                  />
 
-                    <p className="mt-2.5 text-[0.93rem] leading-[1.52] text-[#3E434C]">
-                      {lang === 'sw'
-                        ? activeSpecimen.swSummary
-                        : activeSpecimen.verdictSummary}
-                    </p>
+                  {/* Delicate copperplate crosshatch margin shading (softly masked inward from outer border) */}
+                  <span
+                    aria-hidden="true"
+                    className="engraving-crosshatch-band pointer-events-none absolute inset-x-0 top-0 h-8 opacity-75 [mask-image:linear-gradient(to_bottom,black_0%,transparent_100%)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="engraving-crosshatch-band pointer-events-none absolute inset-x-0 bottom-0 h-8 opacity-75 [mask-image:linear-gradient(to_top,black_0%,transparent_100%)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="engraving-crosshatch-band pointer-events-none absolute inset-y-0 left-0 w-7 opacity-70 [mask-image:linear-gradient(to_right,black_0%,transparent_100%)]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="engraving-crosshatch-band pointer-events-none absolute inset-y-0 right-0 w-5 opacity-70 [mask-image:linear-gradient(to_left,black_0%,transparent_100%)]"
+                  />
 
-                    {reality && (
-                      <div className="mt-3.5 border-t border-[#DCD5C9] pt-2.5">
-                        <div className="font-mono-tech flex items-center justify-between gap-2 text-[10.5px]">
-                          <span className="text-[#5C626E]">
-                            {lang === 'sw' ? 'Kipimo cha uwiano' : 'Scale check'}
-                          </span>
-                          <span className="font-semibold" style={{ color: reality.color }}>
-                            {lang === 'sw' ? reality.ratioTextSw : reality.ratioText}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#ECE6DA]">
-                          <div
-                            className="h-full origin-left rounded-full transition-transform duration-300"
-                            style={{
-                              width: `${Math.max(2, reality.sharePct)}%`,
-                              backgroundColor: reality.color,
-                              transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
-                            }}
-                          />
-                        </div>
-                        <div className="font-mono-tech mt-1 flex justify-between gap-2 text-[10px] text-[#5C626E]">
-                          <span>{lang === 'sw' ? reality.actualLabelSw : reality.actualLabel}</span>
-                          <span>{lang === 'sw' ? reality.claimLabelSw : reality.claimLabel}</span>
-                        </div>
-                      </div>
-                    )}
+                  {/* Recessed inner paper well behind content */}
+                  <span
+                    aria-hidden="true"
+                    className="engraving-inner-well pointer-events-none absolute inset-[6px] rounded-[18px]"
+                  />
 
-                    {/* Verbatim English printed record (always preserved verbatim) */}
-                    <div className="mt-3.5 rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] p-3.5">
-                      <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
-                        {copy.verbatimRecordLabel}
-                      </p>
-                      <blockquote className="font-body mt-1 text-[0.92rem] leading-[1.48] text-[#0E1013]">
-                        “{activeSpecimen.verbatimQuote}”
-                      </blockquote>
+                  {/* Inner hairline completing the Oxford double-rule against the outer dark border */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[5px] rounded-[19px] border border-[#7C613D]/70"
+                  />
+
+                  {/* Subtle horizontal archival fold crease across upper-mid sheet */}
+                  <span
+                    aria-hidden="true"
+                    className="folio-fold-crease pointer-events-none absolute inset-x-[5px] top-[46%] h-[3px]"
+                  />
+
+                  {/* Top-center & bottom-center diamond fleuron ornaments clipped neatly onto the outer border */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 44 10"
+                    className="pointer-events-none absolute top-0 left-1/2 h-[10px] w-[42px] -translate-x-1/2"
+                  >
+                    <rect x="2" y="0" width="40" height="9" fill="#F6EBD4" />
+                    <path
+                      d="M2 4 H15 M29 4 H42 M22 0.8 L26 4.8 L22 8.8 L18 4.8 Z"
+                      fill="none"
+                      stroke="#4A3823"
+                      strokeWidth="1"
+                    />
+                    <circle cx="22" cy="4.8" r="1.3" fill="#8C2D19" />
+                    <circle cx="13" cy="4.8" r="0.9" fill="#7C613D" />
+                    <circle cx="31" cy="4.8" r="0.9" fill="#7C613D" />
+                  </svg>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 44 10"
+                    className="pointer-events-none absolute bottom-0 left-1/2 h-[10px] w-[42px] -translate-x-1/2"
+                  >
+                    <rect x="2" y="1" width="40" height="9" fill="#ECDBB8" />
+                    <path
+                      d="M2 6 H15 M29 6 H42 M22 1.2 L26 5.2 L22 9.2 L18 5.2 Z"
+                      fill="none"
+                      stroke="#4A3823"
+                      strokeWidth="1"
+                    />
+                    <circle cx="22" cy="5.2" r="1.3" fill="#8C2D19" />
+                    <circle cx="13" cy="5.2" r="0.9" fill="#7C613D" />
+                    <circle cx="31" cy="5.2" r="0.9" fill="#7C613D" />
+                  </svg>
+
+                  {/* Four curved broadsheet scroll medallions hugging the rounded-3xl corner arcs */}
+                  {(
+                    [
+                      'top-0 left-0',
+                      'top-0 right-0 rotate-90',
+                      'bottom-0 right-0 rotate-180',
+                      'bottom-0 left-0 -rotate-90',
+                    ] as const
+                  ).map((posClass, idx) => (
+                    <svg
+                      key={idx}
+                      aria-hidden="true"
+                      viewBox="0 0 40 40"
+                      className={`pointer-events-none absolute h-[40px] w-[40px] ${posClass}`}
+                    >
+                      <path
+                        d="M 5 34 V 24 A 19 19 0 0 1 24 5 H 34"
+                        fill="none"
+                        stroke="#4A3823"
+                        strokeWidth="1"
+                        strokeOpacity="0.45"
+                      />
+                      <path
+                        d="M 9 34 V 24 A 15 15 0 0 1 24 9 H 34"
+                        fill="none"
+                        stroke="#4A3823"
+                        strokeWidth="1"
+                      />
+                      <line x1="18.9" y1="9.9" x2="17.5" y2="6.1" stroke="#7C613D" strokeWidth="0.9" />
+                      <line x1="9.9" y1="18.9" x2="6.1" y2="17.5" stroke="#7C613D" strokeWidth="0.9" />
+                      <path
+                        d="M 12 10.3 L 13.7 12 L 12 13.7 L 10.3 12 Z"
+                        fill="#8C2D19"
+                      />
+                      <circle cx="9" cy="35.8" r="0.95" fill="#7C613D" />
+                      <circle cx="35.8" cy="9" r="0.95" fill="#7C613D" />
+                    </svg>
+                  ))}
+
+                  {/* Left stitched linen binding spine (inset clear of the rounded corner curves) */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-10 left-[17px] w-px bg-[#B2976B]/55"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="folio-spine-stitches pointer-events-none absolute inset-y-12 left-[12px] w-[2px]"
+                  />
+
+                  {/* Antique two-prong brass paper fastener clamped along left spine */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 18 46"
+                    className="pointer-events-none absolute top-[32%] left-[4px] h-[44px] w-[16px] opacity-95 drop-shadow-[0_1px_1px_rgba(72,50,26,0.28)]"
+                  >
+                    <defs>
+                      <linearGradient id="folioBrassBar" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#6D4F26" />
+                        <stop offset="35%" stopColor="#E5C886" />
+                        <stop offset="68%" stopColor="#B88E49" />
+                        <stop offset="100%" stopColor="#6A4D24" />
+                      </linearGradient>
+                    </defs>
+                    <rect x="4.5" y="2" width="9" height="42" rx="4.5" fill="url(#folioBrassBar)" stroke="#5A401E" strokeWidth="0.7" />
+                    <circle cx="9" cy="9" r="3" fill="#634722" stroke="#F0DA9E" strokeWidth="0.8" />
+                    <circle cx="9" cy="37" r="3" fill="#634722" stroke="#F0DA9E" strokeWidth="0.8" />
+                    <line x1="9" y1="14" x2="9" y2="32" stroke="#7A5A2D" strokeWidth="0.8" strokeOpacity="0.6" />
+                  </svg>
+
+                  {/* Four antique spun-brass corner eyelet bosses seated cleanly inside curved corner arcs */}
+                  <span
+                    aria-hidden="true"
+                    className="folio-brass-eyelet pointer-events-none absolute top-[14px] left-[14px] h-[9px] w-[9px] rounded-full"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="folio-brass-eyelet pointer-events-none absolute top-[14px] right-[14px] h-[9px] w-[9px] rounded-full"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="folio-brass-eyelet pointer-events-none absolute bottom-[14px] left-[14px] h-[9px] w-[9px] rounded-full"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="folio-brass-eyelet pointer-events-none absolute right-[14px] bottom-[14px] h-[9px] w-[9px] rounded-full"
+                  />
+
+                  <div className="relative z-10">
+                  {/* Docket meta + verdict stamp (broadside double-rule divider) */}
+                  <div className="proof-sheet-masthead-rule flex flex-wrap items-center justify-between gap-3 pb-3.5">
+                    <div className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5C626E]">
+                      <span className="font-semibold text-[#0E1013]">
+                        {activeSpecimen.dateStr}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span style={{ color: verdictHex }} className="font-semibold">
+                        {activeSpecimen.pageAnchor}
+                      </span>
+                      <span aria-hidden="true" className="hidden sm:inline">·</span>
+                      <span className="hidden sm:inline">{activeSpecimen.printedPageLabel}</span>
                     </div>
+
+                    <m.div
+                      initial={isLite ? false : { opacity: 0, scale: 1.14 }}
+                      animate={showStamp ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.14 }}
+                      transition={
+                        isLite
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 28, mass: 0.8 }
+                      }
+                    >
+                      <VerdictStamp
+                        verdict={activeSpecimen.verdict}
+                        label={copy.verdictLabels[activeSpecimen.verdict]}
+                        angleDeg={activeSpecimen.stampAngleDeg}
+                      />
+                    </m.div>
                   </div>
 
-                  <div className="md:col-span-7">
-                    {renderScanImage ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onOpenScanLoupe(activeSpecimen)}
-                          onMouseMove={handleScanMouseMove}
-                          onMouseLeave={() =>
-                            setLoupe((prev) => ({ ...prev, active: false }))
-                          }
-                          aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
-                          className="group relative block w-full cursor-crosshair overflow-hidden rounded-2xl border border-[#0E1013] bg-white text-left"
-                        >
-                          <img
-                            src={activeSpecimen.proofCropUrl}
-                            alt={activeSpecimen.proofCropAlt}
-                            width={activeSpecimen.proofCropWidth}
-                            height={activeSpecimen.proofCropHeight}
-                            referrerPolicy="no-referrer"
-                            decoding="async"
-                            loading="eager"
-                            className="block h-auto w-full"
-                          />
-                          {/* #F3E1B6 amber highlight sweep */}
-                          {activeSpecimen.highlightRects.map((rect, idx) => (
-                            <span
-                              key={`${activeSpecimen.id}-hl-${idx}`}
-                              aria-hidden="true"
-                              className="pointer-events-none absolute origin-left transition-transform duration-300"
+                  {/* Inner 2-pane split: Left claim & verbatim / Right real PDF scan + optical loupe */}
+                  <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start lg:gap-10">
+                    <div className="md:col-span-5">
+                      <h2 className="font-display text-[1.26rem] leading-[1.2] font-semibold text-[#0E1013] sm:text-[1.45rem] lg:text-[1.75rem]">
+                        {renderClaimWithRedline(
+                          lang === 'sw' ? activeSpecimen.claimSw : activeSpecimen.claim,
+                          lang === 'en' ? activeSpecimen.redlineSpan : undefined,
+                          showRedline,
+                          isLite,
+                        )}
+                      </h2>
+
+                      <p className="mt-3 max-w-[52ch] text-[0.95rem] leading-[1.56] text-[#3E434C] lg:text-[1rem]">
+                        {lang === 'sw'
+                          ? activeSpecimen.swSummary
+                          : activeSpecimen.verdictSummary}
+                      </p>
+
+                      {reality && (
+                        <div className="mt-4 border-t border-[#CFC5B4] pt-2.5">
+                          <div className="font-mono-tech flex items-center justify-between gap-2 text-[10.5px]">
+                            <span className="text-[#5C626E]">
+                              {lang === 'sw' ? 'Kipimo cha uwiano' : 'Scale check'}
+                            </span>
+                            <span className="font-semibold" style={{ color: reality.color }}>
+                              {lang === 'sw' ? reality.ratioTextSw : reality.ratioText}
+                            </span>
+                          </div>
+                          <div className="proof-sheet-scale-track mt-1.5 h-2.5 w-full overflow-hidden rounded-full">
+                            <div
+                              className="h-full origin-left rounded-none transition-transform duration-300"
                               style={{
-                                top: `${rect.top}%`,
-                                left: `${rect.left}%`,
-                                width: `${rect.width}%`,
-                                height: `${rect.height}%`,
-                                backgroundColor: 'rgba(243, 225, 182, 0.55)',
-                                mixBlendMode: 'multiply',
-                                boxShadow: 'inset 0 -1.5px 0 rgba(140, 45, 25, 0.48)',
+                                width: `${Math.max(2, reality.sharePct)}%`,
+                                backgroundColor: reality.color,
                                 transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
                               }}
                             />
-                          ))}
+                          </div>
+                          <div className="font-mono-tech mt-1 flex justify-between gap-2 text-[10px] text-[#5C626E]">
+                            <span>{lang === 'sw' ? reality.actualLabelSw : reality.actualLabel}</span>
+                            <span>{lang === 'sw' ? reality.claimLabelSw : reality.claimLabel}</span>
+                          </div>
+                        </div>
+                      )}
 
-                          {/* 1.75x Circular Glass Optical Loupe with reticle & bezel (desktop hover only) */}
-                          {!isLite && loupe.active && (
+                      {/* Verbatim English printed record (tipped-in aged cream linen index slip) */}
+                      <div className="proof-slip-quote relative mt-4 p-3.5 pt-4">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-[6px] left-5 h-3 w-12 rotate-[-1.5deg] border border-[#BFA87E]/65 bg-[#EFE2C0]/78 shadow-[0_1px_1px_rgba(84,62,34,0.12)]"
+                        />
+                        <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5C626E]">
+                          {copy.verbatimRecordLabel}
+                        </p>
+                        <blockquote className="font-body mt-1 text-[0.92rem] leading-[1.48] text-[#0E1013]">
+                          “{activeSpecimen.verbatimQuote}”
+                        </blockquote>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-7">
+                      {renderScanImage ? (
+                        <>
+                          <div className="proof-plate-mount relative p-2">
+                            {/* Vintage triangular folded sepia photo-mount corners */}
                             <span
                               aria-hidden="true"
-                              className="optical-loupe-ring pointer-events-none absolute hidden overflow-hidden rounded-full bg-white md:block"
-                              style={{
-                                width: loupeSize,
-                                height: loupeSize,
-                                left: Math.max(
-                                  6,
-                                  Math.min(loupe.w - loupeSize - 6, loupe.px - loupeSize / 2),
-                                ),
-                                top: Math.max(
-                                  6,
-                                  Math.min(loupe.h - loupeSize - 6, loupe.py - loupeSize / 2),
-                                ),
-                                backgroundImage: `url(${activeSpecimen.proofCropUrl})`,
-                                backgroundRepeat: 'no-repeat',
-                                backgroundSize: `${loupe.w * zoom}px ${loupe.h * zoom}px`,
-                                backgroundPosition: `${-(loupe.px * zoom - loupeSize / 2)}px ${-(
-                                  loupe.py * zoom - loupeSize / 2
-                                )}px`,
-                              }}
-                            >
-                              {/* Optical glass hairline crosshair reticle */}
-                              <span
-                                className="absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
-                              />
-                              <span
-                                className="absolute top-1/2 left-1/2 h-6 w-px -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
-                              />
-                              {/* Specular top glass sheen */}
-                              <span
-                                className="absolute inset-0 rounded-full"
-                                style={{
-                                  background:
-                                    'linear-gradient(145deg, rgba(255,255,255,0.28) 0%, transparent 42%, rgba(14,16,19,0.06) 100%)',
-                                }}
-                              />
-                              <span className="font-mono-tech absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#0E1013]/85 px-2 py-[1px] text-[8.5px] font-semibold tracking-[0.06em] text-[#FDFBF7]">
-                                1.75×
-                              </span>
-                            </span>
-                          )}
-                        </button>
-                        <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5C626E]">
-                          <span className="hidden md:inline">{copy.loupeHint}</span>
-                          <span>{activeSpecimen.sourceTitle}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] p-4">
-                        <p className="font-mono-tech text-[11px] font-semibold text-[#8C2D19]">
-                          {copy.htmlFallbackNotice}
-                        </p>
-                        <p className="font-mono-tech mt-1 text-[10.5px] text-[#5C626E]">
-                          {activeSpecimen.printedPageLabel}
-                        </p>
-                        <p className="font-body mt-2.5 text-[1rem] leading-[1.55] text-[#0E1013]">
-                          “{activeSpecimen.verbatimQuote}”
-                        </p>
-                        <details className="mt-3">
-                          <summary className="civic-summary font-mono-tech cursor-pointer text-[11px] font-semibold text-[#0E1013] underline underline-offset-4">
-                            {copy.showScanFallback}
-                          </summary>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShowLiteScan((prev) => ({
-                                ...prev,
-                                [activeSpecimen.id]: true,
-                              }))
-                            }
-                            className="font-mono-tech mt-2 min-h-[40px] cursor-pointer rounded-full border border-[#0E1013] bg-white px-4 text-[11px] font-semibold text-[#0E1013]"
-                          >
-                            {copy.openScanBtn}
-                          </button>
-                        </details>
-                      </div>
-                    )}
+                              className="folio-photo-corner top-0 left-0 [clip-path:polygon(0_0,100%_0,0_100%)]"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="folio-photo-corner top-0 right-0 [clip-path:polygon(0_0,100%_0,100%_100%)]"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="folio-photo-corner bottom-0 left-0 [clip-path:polygon(0_0,0_100%,100%_100%)]"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="folio-photo-corner right-0 bottom-0 [clip-path:polygon(100%_0,0_100%,100%_100%)]"
+                            />
 
-                    {/* Monospace audit tape */}
-                    {activeSpecimen.tapeLines && (
-                      <pre className="font-mono-tech mt-3 overflow-x-auto rounded-2xl border border-[#DCD5C9] bg-[#FAF6EE] px-4 py-2.5 text-[11px] leading-[1.6] text-[#3E434C]">
-                        {activeSpecimen.tapeLines.join('\n')}
-                      </pre>
-                    )}
+                            <button
+                              type="button"
+                              onClick={() => onOpenScanLoupe(activeSpecimen)}
+                              onMouseMove={handleScanMouseMove}
+                              onMouseLeave={() =>
+                                setLoupe((prev) => ({ ...prev, active: false }))
+                              }
+                              aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
+                              className="group relative block w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#161411] bg-white text-left shadow-[0_1px_2px_rgba(14,16,19,0.1)]"
+                            >
+                              <img
+                                src={activeSpecimen.proofCropUrl}
+                                alt={activeSpecimen.proofCropAlt}
+                                width={activeSpecimen.proofCropWidth}
+                                height={activeSpecimen.proofCropHeight}
+                                referrerPolicy="no-referrer"
+                                decoding="async"
+                                loading="eager"
+                                className="block h-auto w-full"
+                              />
+                              {/* #F3E1B6 amber highlight sweep */}
+                              {activeSpecimen.highlightRects.map((rect, idx) => (
+                                <span
+                                  key={`${activeSpecimen.id}-hl-${idx}`}
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute origin-left transition-transform duration-300"
+                                  style={{
+                                    top: `${rect.top}%`,
+                                    left: `${rect.left}%`,
+                                    width: `${rect.width}%`,
+                                    height: `${rect.height}%`,
+                                    backgroundColor: 'rgba(243, 225, 182, 0.55)',
+                                    mixBlendMode: 'multiply',
+                                    boxShadow: 'inset 0 -1.5px 0 rgba(140, 45, 25, 0.48)',
+                                    transform: showHighlight ? 'scaleX(1)' : 'scaleX(0)',
+                                  }}
+                                />
+                              ))}
+
+                              {/* 1.75x Circular Glass Optical Loupe with reticle & bezel (desktop hover only) */}
+                              {!isLite && loupe.active && (
+                                <span
+                                  aria-hidden="true"
+                                  className="optical-loupe-ring pointer-events-none absolute hidden overflow-hidden rounded-full bg-white md:block"
+                                  style={{
+                                    width: loupeSize,
+                                    height: loupeSize,
+                                    left: Math.max(
+                                      6,
+                                      Math.min(loupe.w - loupeSize - 6, loupe.px - loupeSize / 2),
+                                    ),
+                                    top: Math.max(
+                                      6,
+                                      Math.min(loupe.h - loupeSize - 6, loupe.py - loupeSize / 2),
+                                    ),
+                                    backgroundImage: `url(${activeSpecimen.proofCropUrl})`,
+                                    backgroundRepeat: 'no-repeat',
+                                    backgroundSize: `${loupe.w * zoom}px ${loupe.h * zoom}px`,
+                                    backgroundPosition: `${-(loupe.px * zoom - loupeSize / 2)}px ${-(
+                                      loupe.py * zoom - loupeSize / 2
+                                    )}px`,
+                                  }}
+                                >
+                                  {/* Optical glass hairline crosshair reticle */}
+                                  <span
+                                    className="absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
+                                  />
+                                  <span
+                                    className="absolute top-1/2 left-1/2 h-6 w-px -translate-x-1/2 -translate-y-1/2 bg-[#8C2D19]/45"
+                                  />
+                                  {/* Specular top glass sheen */}
+                                  <span
+                                    className="absolute inset-0 rounded-full"
+                                    style={{
+                                      background:
+                                        'linear-gradient(145deg, rgba(255,255,255,0.28) 0%, transparent 42%, rgba(14,16,19,0.06) 100%)',
+                                    }}
+                                  />
+                                  <span className="font-mono-tech absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#0E1013]/85 px-2 py-[1px] text-[8.5px] font-semibold tracking-[0.06em] text-[#FDFBF7]">
+                                    1.75×
+                                  </span>
+                                </span>
+                              )}
+                            </button>
+                          </div>
+                          <div className="font-mono-tech mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#5C626E]">
+                            <span className="hidden md:inline">{copy.loupeHint}</span>
+                            <span>{activeSpecimen.sourceTitle}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="proof-slip-quote p-4">
+                          <p className="font-mono-tech text-[11px] font-semibold text-[#8C2D19]">
+                            {copy.htmlFallbackNotice}
+                          </p>
+                          <p className="font-mono-tech mt-1 text-[10.5px] text-[#5C626E]">
+                            {activeSpecimen.printedPageLabel}
+                          </p>
+                          <p className="font-body mt-2.5 text-[1rem] leading-[1.55] text-[#0E1013]">
+                            “{activeSpecimen.verbatimQuote}”
+                          </p>
+                          <details className="mt-3">
+                            <summary className="civic-summary font-mono-tech cursor-pointer text-[11px] font-semibold text-[#0E1013] underline underline-offset-4">
+                              {copy.showScanFallback}
+                            </summary>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowLiteScan((prev) => ({
+                                  ...prev,
+                                  [activeSpecimen.id]: true,
+                                }))
+                              }
+                              className="folio-tab-inactive font-mono-tech mt-2 min-h-[40px] cursor-pointer rounded-full px-4 text-[11px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-200"
+                            >
+                              {copy.openScanBtn}
+                            </button>
+                          </details>
+                        </div>
+                      )}
+
+                      {/* Monospace audit tape */}
+                      {activeSpecimen.tapeLines && (
+                        <pre className="proof-tape-strip font-mono-tech mt-3.5 overflow-x-auto px-4 py-2.5 text-[11px] leading-[1.6] text-[#3E434C]">
+                          {activeSpecimen.tapeLines.join('\n')}
+                        </pre>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card footer actions (sepia perforation tear rule + warm stamped button) */}
+                  <div className="proof-sheet-perforation mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLightbox(activeSpecimen)}
+                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#6E2313] bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] shadow-[0_2px_6px_-2px_rgba(84,54,28,0.34)] whitespace-nowrap transition-[transform,box-shadow,background-color] hover:bg-[#641E10] active:translate-y-[1px] active:shadow-[0_1px_3px_-1px_rgba(84,54,28,0.3)]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>{copy.previewShareBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenScanLoupe(activeSpecimen)}
+                      className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[#3E434C] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[#0E1013]"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span>{copy.openScanBtn}</span>
+                    </button>
                   </div>
                 </div>
-
-                {/* Card footer actions */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[#DCD5C9] pt-3.5">
-                  <button
-                    type="button"
-                    onClick={() => onOpenLightbox(activeSpecimen)}
-                    className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#8C2D19] px-5 text-[11.5px] font-semibold text-[#FDFBF7] whitespace-nowrap transition-colors hover:bg-[#641E10]"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    <span>{copy.previewShareBtn}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenScanLoupe(activeSpecimen)}
-                    className="font-mono-tech inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[#3E434C] underline decoration-[#8C2D19]/70 underline-offset-4 whitespace-nowrap hover:text-[#0E1013]"
-                  >
-                    <Maximize2 className="h-3.5 w-3.5" />
-                    <span>{copy.openScanBtn}</span>
-                  </button>
                 </div>
               </m.article>
             </div>
