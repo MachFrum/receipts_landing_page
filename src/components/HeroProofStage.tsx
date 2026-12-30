@@ -725,24 +725,34 @@ export function HeroProofStage({
                     <div className="md:col-span-7">
                       {renderScanImage ? (
                         <>
-                          <div className="proof-plate-mount relative p-2">
-                            {/* Vintage triangular folded sepia photo-mount corners */}
-                            <span
-                              aria-hidden="true"
-                              className="folio-photo-corner top-0 left-0 [clip-path:polygon(0_0,100%_0,0_100%)]"
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="folio-photo-corner top-0 right-0 [clip-path:polygon(0_0,100%_0,100%_100%)]"
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="folio-photo-corner bottom-0 left-0 [clip-path:polygon(0_0,0_100%,100%_100%)]"
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="folio-photo-corner right-0 bottom-0 [clip-path:polygon(100%_0,0_100%,100%_100%)]"
-                            />
+                          <div className="proof-plate-mount relative p-3 sm:p-3.5">
+                            {/* Engraved antique-brass corner brackets framing the mounted scan */}
+                            {(
+                              [
+                                'top-[3px] left-[3px]',
+                                'top-[3px] right-[3px] rotate-90',
+                                'right-[3px] bottom-[3px] rotate-180',
+                                'bottom-[3px] left-[3px] -rotate-90',
+                              ] as const
+                            ).map((posClass, idx) => (
+                              <svg
+                                key={idx}
+                                aria-hidden="true"
+                                viewBox="0 0 24 24"
+                                className={`pointer-events-none absolute z-10 h-[20px] w-[20px] ${posClass}`}
+                              >
+                                <path
+                                  d="M 2 18 V 12 A 10 10 0 0 1 12 2 H 18"
+                                  fill="none"
+                                  stroke="#8E6C32"
+                                  strokeWidth="1.15"
+                                />
+                                <circle cx="6.2" cy="6.2" r="1.45" fill="#C9A45A" stroke="#5A401E" strokeWidth="0.65" />
+                                <circle cx="6.2" cy="6.2" r="0.45" fill="#FFF7DE" />
+                                <circle cx="2" cy="19.5" r="0.8" fill="#8C2D19" />
+                                <circle cx="19.5" cy="2" r="0.8" fill="#8C2D19" />
+                              </svg>
+                            ))}
 
                             <button
                               type="button"
@@ -752,7 +762,7 @@ export function HeroProofStage({
                                 setLoupe((prev) => ({ ...prev, active: false }))
                               }
                               aria-label={`${copy.openScanBtn}: ${activeSpecimen.printedPageLabel}`}
-                              className="group relative block w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#161411] bg-white text-left shadow-[0_1px_2px_rgba(14,16,19,0.1)]"
+                              className="group relative block w-full cursor-crosshair overflow-hidden rounded-[6px] border border-[#4A3823]/75 bg-white text-left shadow-[0_1px_3px_rgba(72,50,24,0.18),0_4px_10px_-6px_rgba(72,50,24,0.2)]"
                             >
                               <img
                                 src={activeSpecimen.proofCropUrl}

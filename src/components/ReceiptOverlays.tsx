@@ -404,33 +404,18 @@ export function ScanLoupeDialog({
   copy,
 }: ScanLoupeDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pushedHistoryRef = useRef(false);
-  const [hintDismissed, setHintDismissed] = useState(false);
 
   useEffect(() => {
     const dlg = dialogRef.current;
     if (!dlg) return;
 
     if (specimen) {
-      setHintDismissed(false);
       if (!dlg.open) dlg.showModal();
       if (!pushedHistoryRef.current && typeof window !== 'undefined') {
         window.history.pushState({ krDialog: 'scan' }, '');
         pushedHistoryRef.current = true;
       }
-      // Auto-scroll horizontally to center the first highlighted passage
-      const timer = window.setTimeout(() => {
-        const scroller = scrollerRef.current;
-        const rect = specimen.highlightRects[0];
-        if (scroller && rect) {
-          const targetCenterFrac = (rect.left + rect.width / 2) / 100;
-          const targetLeft =
-            scroller.scrollWidth * targetCenterFrac - scroller.clientWidth / 2;
-          scroller.scrollLeft = Math.max(0, targetLeft);
-        }
-      }, 60);
-      return () => window.clearTimeout(timer);
     } else if (dlg.open) {
       dlg.close();
       pushedHistoryRef.current = false;
@@ -472,7 +457,7 @@ export function ScanLoupeDialog({
     >
       {specimen && (
         <div className="flex h-full flex-col">
-          {/* Unwrapped single-line header */}
+          {/* Minimal single-line header */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2C313A] bg-[#0E1013] px-4 py-3">
             <div className="min-w-0">
               <p className="font-mono-tech truncate whitespace-nowrap text-[12px] font-semibold text-[#F4F0E8]">
@@ -486,31 +471,21 @@ export function ScanLoupeDialog({
               type="button"
               onClick={handleDismiss}
               aria-label={copy.closeLabel}
-              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#2C313A] bg-[#171A20] text-[#F4F0E8] hover:border-[#F4F0E8]"
+              className="folio-tab-dark-inactive flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,border-color,box-shadow] duration-200"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Hint line fading after first horizontal pan */}
+          {/* Clean fit-to-width scan only — zero horizontal scrolling, zero extra chrome */}
           <div
-            className={`font-mono-tech shrink-0 border-b border-[#2C313A] bg-[#121417] px-4 py-2 text-center text-[11px] text-[#A6ACB8] transition-opacity duration-300 ${
-              hintDismissed ? 'opacity-30' : 'opacity-100'
-            }`}
-          >
-            {copy.scanLoupeHint}
-          </div>
-
-          {/* Horizontal touch-panning full-width scan viewport */}
-          <div
-            ref={scrollerRef}
-            onScroll={() => {
-              if (!hintDismissed) setHintDismissed(true);
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleDismiss();
             }}
-            className="flex-1 overflow-auto bg-[#171A20] p-4 sm:p-8"
+            className="flex flex-1 items-center justify-center overflow-auto bg-[#171A20] p-4 sm:p-8"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            <div className="relative mx-auto w-[max(920px,100%)] overflow-hidden rounded-2xl border border-[#2C313A] bg-[#FFFFFF]">
+            <div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#4A3823]/75 bg-[#FFFFFF] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.45)]">
               <img
                 src={specimen.proofCropUrl}
                 alt={specimen.proofCropAlt}
@@ -532,13 +507,6 @@ export function ScanLoupeDialog({
                 />
               ))}
             </div>
-          </div>
-
-          {/* Bottom verbatim anchor strip */}
-          <div className="shrink-0 border-t border-[#2C313A] bg-[#0E1013] px-4 py-3">
-            <p className="font-body mx-auto max-w-4xl text-[13px] leading-snug text-[#F4F0E8]">
-              “{specimen.verbatimQuote}”
-            </p>
           </div>
         </div>
       )}

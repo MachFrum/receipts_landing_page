@@ -605,35 +605,35 @@ html[data-fidelity="lite"] {
     0 2px 7px -2px rgba(84, 62, 34, 0.14);
 }
 
-/* Vintage museum album mount with engraved inner rule */
+/* Antique-brass trimmed museum specimen mat surrounding the official PDF scan */
 .proof-plate-mount {
-  background-color: #e7d8ba;
-  background-image:
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  overflow: hidden;
+  background:
     repeating-linear-gradient(
       45deg,
-      rgba(74, 56, 35, 0.05) 0,
-      rgba(74, 56, 35, 0.05) 0.7px,
+      rgba(74, 56, 35, 0.04) 0,
+      rgba(74, 56, 35, 0.04) 0.7px,
       transparent 0.7px,
       transparent 5px
-    );
-  border: 1px solid #7d6340;
-  border-radius: 0.75rem;
-  overflow: hidden;
+    ) padding-box,
+    linear-gradient(180deg, #faf2e1 0%, #f1e3c5 52%, #e7d5b0 100%) padding-box,
+    linear-gradient(180deg, #dec07c 0%, #b58e47 50%, #7d5d28 100%) border-box;
   box-shadow:
-    inset 0 0 0 2px rgba(249, 241, 222, 0.65),
-    inset 0 0 0 3px rgba(125, 99, 64, 0.26),
-    0 2px 8px -3px rgba(84, 62, 34, 0.14);
+    inset 0 0 0 1px rgba(255, 253, 246, 0.9),
+    inset 0 2px 6px rgba(84, 60, 30, 0.14),
+    0 1px 2px rgba(72, 50, 24, 0.12),
+    0 6px 16px -8px rgba(72, 50, 24, 0.22);
+  transition: box-shadow 200ms ease, filter 200ms ease;
 }
 
-/* Classic triangular folded sepia photo-mount corners */
-.folio-photo-corner {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  background: linear-gradient(135deg, #4b3924 0%, #6d5336 55%, #3d2d1b 100%);
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0.92;
+.proof-plate-mount:hover {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 248, 0.95),
+    inset 0 2px 6px rgba(84, 60, 30, 0.11),
+    0 0 0 1px rgba(216, 184, 116, 0.28),
+    0 8px 20px -8px rgba(72, 50, 24, 0.26);
 }
 
 /* Aged cream ledger ticker strip */
