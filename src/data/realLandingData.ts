@@ -369,33 +369,6 @@ export const REFUSAL_SPECIMENS: RefusalSpecimen[] = [
   },
 ];
 
-export const HERO_STARTERS = {
-  en: [
-    { label: 'Affordable housing (1.81%)', query: 'affordable housing 200,000 units' },
-    { label: 'EPRA +342c/kWh', query: 'EPRA +342 Kenya cents kWh' },
-    { label: 'Nairobi OSR (42% shortfall)', query: 'Nairobi own-source revenue 10.56B shortfall' },
-  ],
-  sw: [
-    { label: 'Nyumba nafuu (1.81%)', query: 'affordable housing 200,000 units' },
-    { label: 'EPRA +342c/kWh', query: 'EPRA +342 Kenya cents kWh' },
-    { label: 'Nairobi OSR (42%)', query: 'Nairobi own-source revenue 10.56B shortfall' },
-  ],
-} as const;
-
-// Section 6 distinct quick example claims (resolved cleanly by matchQueryToRealRoute)
-export const CLOSING_EXAMPLES = {
-  en: [
-    { label: 'Mombasa revenue shortfall', query: 'Mombasa county revenue FY 2022/23' },
-    { label: 'Un-tabled Nairobi audit', query: 'Nairobi own-source revenue FY 2025/26' },
-    { label: 'Isiolo non-submission', query: 'Isiolo audit 011' },
-  ],
-  sw: [
-    { label: 'Mapato ya Mombasa', query: 'Mombasa county revenue FY 2022/23' },
-    { label: 'Ukaguzi wa Nairobi FY 2025/26', query: 'Nairobi own-source revenue FY 2025/26' },
-    { label: 'Isiolo kutowasilisha', query: 'Isiolo audit 011' },
-  ],
-} as const;
-
 export const COMPOSER_PLACEHOLDERS = {
   en: [
     'Paste a claim: "Government builds 200,000 affordable houses every year"',

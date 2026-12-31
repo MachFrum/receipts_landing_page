@@ -4,11 +4,7 @@ import {
 } from '../data/countyOagData';
 import { type Verdict } from '../data/realLandingData';
 
-export function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
-}
-
-export function formatKes(amount: number, showDecimals = true): string {
+function formatKes(amount: number, showDecimals = true): string {
   return amount.toLocaleString('en-KE', {
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 0,
@@ -34,33 +30,6 @@ export const VERDICT_HEX: Record<Verdict, string> = {
   Unverified: '#4D5562',
   'On the Record': '#0A6C74',
 };
-
-export type ComposerMode = 'CHECK' | 'LOOK UP' | 'EXPLAIN';
-
-export function detectComposerMode(rawQuery: string): ComposerMode {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return 'CHECK';
-  if (
-    q.startsWith('why') ||
-    q.startsWith('how does') ||
-    q.includes('explain') ||
-    q.includes('what is') ||
-    q.includes('kwa nini')
-  ) {
-    return 'EXPLAIN';
-  }
-  if (
-    COUNTY_FISCAL_RECORDS.some((c) => {
-      const name = c.name.toLowerCase();
-      return q.includes(name) || new RegExp(`\\b${c.code}\\b`).test(q);
-    }) &&
-    !q.includes('shortfall') &&
-    !q.includes('10.56')
-  ) {
-    return 'LOOK UP';
-  }
-  return 'CHECK';
-}
 
 export type QueryRouteResult =
   | { kind: 'hero'; specimenId: string }
