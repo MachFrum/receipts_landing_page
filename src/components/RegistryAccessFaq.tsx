@@ -264,8 +264,8 @@ export function RegistryAccessFaq({
                 </p>
                 <p className="mt-2.5 text-[0.94rem] leading-[1.52] text-[var(--ink-secondary)]">
                   {lang === 'sw'
-                    ? 'Risiti zote zilizohifadhiwa, kurasa za kaunti zote 47, vikokotoo vya kisheria, ukaguzi 3/siku bila kuingia, na kadi za QR 1080×1350.'
-                    : 'Unlimited cached receipts, all 47 county pages, statutory calculators, 3 anonymous checks/day, and shareable 1080×1350 QR cards.'}
+                    ? 'Risiti zote zilizohifadhiwa, kurasa za kaunti zote 47, ukaguzi 3/siku bila kuingia, na kadi za QR 1080×1350.'
+                    : 'Unlimited cached receipts, all 47 county pages, 3 anonymous checks/day, and shareable 1080×1350 QR cards.'}
                 </p>
               </div>
               <p className="font-mono-tech mt-5 border-t border-[var(--border-hairline)] pt-3 text-[11px] font-medium text-[var(--verdict-supported-ink)]">

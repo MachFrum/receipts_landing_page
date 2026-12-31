@@ -183,47 +183,6 @@ export const PRIMARY_REGISTRIES: RegistryEntry[] = [
   },
 ];
 
-export interface PayeBand {
-  label: string;
-  limitKes: number;
-  rate: number;
-}
-
-export const PAYSLIP_RATES = {
-  defaultGrossKes: 55000,
-  minGrossKes: 15000,
-  maxGrossKes: 500000,
-  stepKes: 1000,
-  shaRate: 0.0275,
-  housingLevyRate: 0.015,
-  personalReliefKes: 2400,
-  nssfTier1CapKes: 9000,
-  nssfTier2CapKes: 108000,
-  nssfRate: 0.06,
-  effectiveLabel: 'Feb 2026 NSSF Year 4 · Tax Laws (Amendment) Act 2024',
-  sourceTitle:
-    'Kenya Income Tax Act (Cap. 470) · NSSF Act, 2013 (Year 4) · Social Health Insurance Act, 2023 · Affordable Housing Act, 2024',
-} as const;
-
-export const KPLC_FUEL_CHARGE = {
-  ratePerKwhKes: 3.42,
-  rateLabelCents: '+342 Kenya cents/kWh',
-  citation: 'Kenya Gazette Vol. CXXVII No. 266, Gazette Notice No. 19128 (24 Dec 2025, #page=27)',
-  defaultKwh: 100,
-  minKwh: 10,
-  maxKwh: 1000,
-  stepKwh: 5,
-  presets: [25, 50, 100, 250] as const,
-} as const;
-
-export const PAYE_BANDS: PayeBand[] = [
-  { label: 'First KES 24,000', limitKes: 24000, rate: 0.1 },
-  { label: 'Next KES 8,333', limitKes: 8333, rate: 0.25 },
-  { label: 'Next KES 467,667', limitKes: 467667, rate: 0.3 },
-  { label: 'Next KES 300,000', limitKes: 300000, rate: 0.325 },
-  { label: 'Above KES 800,000', limitKes: Infinity, rate: 0.35 },
-];
-
 export const OFFICIAL_INDEX_NAMES = [
   'OAG',
   'COB',
@@ -410,33 +369,6 @@ export const REFUSAL_SPECIMENS: RefusalSpecimen[] = [
   },
 ];
 
-export const PAYSLIP_STATUTORY_CITATIONS = [
-  {
-    id: 'nssf',
-    label: 'NSSF (Year 4 · Feb 2026)',
-    rule: 'Tier I 6% up to KES 9,000 + Tier II 6% up to KES 108,000 (allowable deduction)',
-    statute: 'NSSF Act, 2013 · Third Schedule (Year 4 phase-in)',
-  },
-  {
-    id: 'sha',
-    label: 'SHA (2.75% of gross)',
-    rule: '2.75% of gross monthly pay (allowable deduction under Tax Laws Amendment Act 2024)',
-    statute: 'Social Health Insurance Act, 2023 · Reg. 17',
-  },
-  {
-    id: 'ahl',
-    label: 'Affordable Housing Levy (1.5%)',
-    rule: '1.5% of gross monthly pay (allowable deduction under Tax Laws Amendment Act 2024)',
-    statute: 'Affordable Housing Act, 2024 · Section 4',
-  },
-  {
-    id: 'paye',
-    label: 'PAYE (Progressive Bands − KES 2,400 Relief)',
-    rule: '10% / 25% / 30% / 32.5% / 35% on taxable pay after NSSF, SHA & AHL',
-    statute: 'Income Tax Act (Cap. 470) · Section 3 & Third Schedule',
-  },
-] as const;
-
 export const HERO_STARTERS = {
   en: [
     { label: 'Affordable housing (1.81%)', query: 'affordable housing 200,000 units' },
@@ -450,16 +382,16 @@ export const HERO_STARTERS = {
   ],
 } as const;
 
-// Section 7 distinct quick example claims (resolved cleanly by matchQueryToRealRoute)
+// Section 6 distinct quick example claims (resolved cleanly by matchQueryToRealRoute)
 export const CLOSING_EXAMPLES = {
   en: [
     { label: 'Mombasa revenue shortfall', query: 'Mombasa county revenue FY 2022/23' },
-    { label: 'Payslip at KES 28,000', query: 'salary 28000' },
+    { label: 'Un-tabled Nairobi audit', query: 'Nairobi own-source revenue FY 2025/26' },
     { label: 'Isiolo non-submission', query: 'Isiolo audit 011' },
   ],
   sw: [
     { label: 'Mapato ya Mombasa', query: 'Mombasa county revenue FY 2022/23' },
-    { label: 'Mshahara wa KES 28,000', query: 'salary 28000' },
+    { label: 'Ukaguzi wa Nairobi FY 2025/26', query: 'Nairobi own-source revenue FY 2025/26' },
     { label: 'Isiolo kutowasilisha', query: 'Isiolo audit 011' },
   ],
 } as const;
@@ -468,13 +400,13 @@ export const COMPOSER_PLACEHOLDERS = {
   en: [
     'Paste a claim: "Government builds 200,000 affordable houses every year"',
     'Check a county: "How much did Mombasa collect in FY 2022/23?"',
-    'Compute statutory pay: "salary 55000" or "salary 22000"',
+    'Test abstention: "EPRA fuel charge for next month"',
     'Verify electricity: "EPRA fuel energy cost charge December 2025"',
   ],
   sw: [
     'Bandika dai: "Serikali inajenga nyumba 200,000 kila mwaka"',
     'Angalia kaunti: "Mombasa ilikusanya kiasi gani FY 2022/23?"',
-    'Hesabu mshahara: "mshahara 55000" au "salary 22000"',
+    'Jaribu kataa: "EPRA tozo ya mwezi ujao"',
     'Thibitisha umeme: "EPRA fuel energy cost charge December 2025"',
   ],
 } as const;

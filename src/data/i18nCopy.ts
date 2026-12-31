@@ -92,25 +92,7 @@ export interface UiCopy {
   refusalCheckedLabel: string;
   refusalClosestLabel: string;
 
-  // Section 5: Everyday Kenyan Money
-  moneyEyebrow: string;
-  moneyHeading: string;
-  moneySubhead: string;
-  moneyTabPayslip: string;
-  moneyTabKplc: string;
-  payslipGrossLabel: string;
-  payslipNetPayLabel: string;
-  payslipTakeHomeShare: string;
-  payslipDeductionsLabel: string;
-  payslipTaxableLabel: string;
-  payslipReliefLabel: string;
-  payslipRulesSummary: string;
-  kplcUnitsLabel: string;
-  kplcChargeLabel: string;
-  kplcPerUnitNote: string;
-  kplcBaseTariffNote: string;
-
-  // Section 6: Registry, Access Tiers, Founder & FAQ
+  // Section 5: Registry, Access Tiers, Founder & FAQ
   registryEyebrow: string;
   registryHeading: string;
   registryExclusionStamp: string;
@@ -169,15 +151,13 @@ export interface UiCopy {
   // Route feedback notices
   routeNoticeHero: (tab: string) => string;
   routeNoticeCounty: (name: string) => string;
-  routeNoticePayslip: (gross: string) => string;
-  routeNoticeKplc: string;
   routeNoticeAbstain: string;
 }
 
 export const UI_COPY: Record<UiLang, UiCopy> = {
   en: {
     brandName: 'Kenya Receipts',
-    navItems: ['01 The record', '02 47 Counties', '03 Not in the record', '04 Statutory math'],
+    navItems: ['01 The record', '02 47 Counties', '03 Not in the record', '04 Registries'],
     langSwitchAria: 'Switch language between English and Swahili',
     themeSwitchToDarkAria: 'Switch to dark mode',
     themeSwitchToLightAria: 'Switch to light mode',
@@ -295,26 +275,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     refusalCheckedLabel: 'Registries checked',
     refusalClosestLabel: 'Closest indexed record',
 
-    moneyEyebrow: '04 · EVERYDAY KENYAN MONEY',
-    moneyHeading: 'Statutory math pinned to the printed rule.',
-    moneySubhead:
-      'Check monthly payslip deductions or calculate the gazetted EPRA fuel energy cost charge per kWh. Zero invented rates.',
-    moneyTabPayslip: 'Payslip',
-    moneyTabKplc: 'KPLC Fuel Cost Charge',
-    payslipGrossLabel: 'Gross monthly pay (KES)',
-    payslipNetPayLabel: 'Monthly take-home pay',
-    payslipTakeHomeShare: 'of gross',
-    payslipDeductionsLabel: 'Total deductions',
-    payslipTaxableLabel: 'Taxable pay (after NSSF, SHA & AHL)',
-    payslipReliefLabel: 'Personal relief',
-    payslipRulesSummary: 'Statutory rules & progressive PAYE bands',
-    kplcUnitsLabel: 'Monthly electricity used (kWh)',
-    kplcChargeLabel: 'Fuel Energy Cost Charge',
-    kplcPerUnitNote: 'Exact rate: kWh × KES 3.42 (+342 Kenya cents/kWh)',
-    kplcBaseTariffNote:
-      'Full KES-to-token conversion requires the gazetted domestic base tariff band (excluded here so no unverified tariff is invented).',
-
-    registryEyebrow: '05 · INDEX & ACCESS',
+    registryEyebrow: '04 · INDEX & ACCESS',
     registryHeading: 'What sits inside the record.',
     registryExclusionStamp: '0 Social Media / 0 Unverified Blogs',
     registryPagesUnit: 'pages',
@@ -342,7 +303,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
 
     closingEyebrow: 'LIVE CLAIM PRESS',
     closingHeading: 'Test a claim right now.',
-    closingPlaceholder: 'Paste a claim, county name, or "salary 28000"…',
+    closingPlaceholder: 'Paste a claim or county name (e.g. "Mombasa FY 2022/23")…',
     closingLinks: {
       sources: 'Sources Indexed',
       counties: '47 Counties',
@@ -376,13 +337,11 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
 
     routeNoticeHero: (tab) => `Matched verified receipt: ${tab}. Opening proof stack above.`,
     routeNoticeCounty: (name) => `Matched county audit: ${name} (OAG FY 2022/23). Jumping to atlas.`,
-    routeNoticePayslip: (gross) => `Updated statutory payslip calculator to ${gross}.`,
-    routeNoticeKplc: 'Opened EPRA Fuel Energy Cost Charge calculator (+342c/kWh).',
     routeNoticeAbstain: 'No primary filing matched — routed honestly to Not in the Record.',
   },
   sw: {
     brandName: 'Kenya Receipts',
-    navItems: ['01 Rekodi', '02 Kaunti 47', '03 Haipo rekodini', '04 Hesabu'],
+    navItems: ['01 Rekodi', '02 Kaunti 47', '03 Haipo rekodini', '04 Faharasa'],
     langSwitchAria: 'Badilisha lugha kati ya Kiingereza na Kiswahili',
     themeSwitchToDarkAria: 'Washa hali ya giza',
     themeSwitchToLightAria: 'Washa hali ya mwanga',
@@ -500,26 +459,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
     refusalCheckedLabel: 'Faharasa zilizokaguliwa',
     refusalClosestLabel: 'Rekodi ya karibu iliyopo',
 
-    moneyEyebrow: '04 · FEDHA ZA KILA SIKU',
-    moneyHeading: 'Hesabu ya kisheria iliyofungwa kwenye sheria.',
-    moneySubhead:
-      'Angalia makato ya mshahara kwa mwezi au kokotoa tozo rasmi ya mafuta ya umeme ya EPRA kwa kila kWh. Hakuna viwango vya kubuni.',
-    moneyTabPayslip: 'Mshahara',
-    moneyTabKplc: 'Tozo ya Mafuta KPLC',
-    payslipGrossLabel: 'Mshahara wa jumla (KES)',
-    payslipNetPayLabel: 'Mshahara wa mkononi',
-    payslipTakeHomeShare: 'ya jumla',
-    payslipDeductionsLabel: 'Jumla ya makato',
-    payslipTaxableLabel: 'Mapato yanayotozwa kodi (baada ya NSSF, SHA & AHL)',
-    payslipReliefLabel: 'Nafuu ya ushuru',
-    payslipRulesSummary: 'Sheria za makato na viwango vya PAYE',
-    kplcUnitsLabel: 'Matumizi ya umeme (kWh)',
-    kplcChargeLabel: 'Tozo ya Mafuta ya Umeme',
-    kplcPerUnitNote: 'Kiwango halisi: kWh × KES 3.42 (senti +342/kWh)',
-    kplcBaseTariffNote:
-      'Ubadilishaji kamili wa pesa kuwa uniti unahitaji kiwango cha msingi kilichochapishwa kwenye Gazeti (kimeachwa ili kuzuia makisio).',
-
-    registryEyebrow: '05 · FAHARASA NA UFIKIAJI',
+    registryEyebrow: '04 · FAHARASA NA UFIKIAJI',
     registryHeading: 'Vilivyomo ndani ya rekodi.',
     registryExclusionStamp: '0 Mitandao ya Kijamii / 0 Blogu',
     registryPagesUnit: 'kurasa',
@@ -547,7 +487,7 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
 
     closingEyebrow: 'CHOMBO CHA KUKAGUA DAI',
     closingHeading: 'Jaribu dai sasa hivi.',
-    closingPlaceholder: 'Bandika dai, jina la kaunti, au "salary 28000"…',
+    closingPlaceholder: 'Bandika dai au jina la kaunti (mf. "Mombasa FY 2022/23")…',
     closingLinks: {
       sources: 'Vyanzo Vilivyoorodheshwa',
       counties: 'Kaunti 47',
@@ -581,8 +521,6 @@ export const UI_COPY: Record<UiLang, UiCopy> = {
 
     routeNoticeHero: (tab) => `Imelingana na risiti iliyothibitishwa: ${tab}.`,
     routeNoticeCounty: (name) => `Imefungua rekodi ya kaunti: ${name} (OAG FY 2022/23).`,
-    routeNoticePayslip: (gross) => `Imesasisha hesabu ya mshahara hadi ${gross}.`,
-    routeNoticeKplc: 'Imefungua kikokotoo cha tozo ya mafuta ya umeme EPRA (+342c/kWh).',
     routeNoticeAbstain: 'Hakuna nyaraka rasmi iliyolingana — imepelekwa Haipo Kumbukumbuni.',
   },
 };

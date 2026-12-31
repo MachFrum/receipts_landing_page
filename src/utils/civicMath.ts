@@ -2,36 +2,7 @@ import {
   COUNTY_FISCAL_RECORDS,
   type CountyFiscalRecord,
 } from '../data/countyOagData';
-import {
-  KPLC_FUEL_CHARGE,
-  PAYE_BANDS,
-  PAYSLIP_RATES,
-  type Verdict,
-} from '../data/realLandingData';
-
-export interface PayeBandBreakdown {
-  label: string;
-  rate: number;
-  taxableSliceKes: number;
-  taxKes: number;
-}
-
-export interface PayslipCalculation {
-  grossKes: number;
-  nssfTier1Kes: number;
-  nssfTier2Kes: number;
-  nssfTotalKes: number;
-  shaKes: number;
-  housingLevyKes: number;
-  taxablePayKes: number;
-  payeBeforeReliefKes: number;
-  personalReliefKes: number;
-  payeNetKes: number;
-  totalDeductionsKes: number;
-  netPayKes: number;
-  effectiveDeductionPct: number;
-  bandBreakdown: PayeBandBreakdown[];
-}
+import { type Verdict } from '../data/realLandingData';
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -56,70 +27,6 @@ export function formatKesCompact(amount: number): string {
   return `${sign}KES ${formatKes(abs, false)}`;
 }
 
-export function computePayslip(rawGrossKes: number): PayslipCalculation {
-  const grossKes = Number.isFinite(rawGrossKes) ? Math.max(0, round2(rawGrossKes)) : 0;
-
-  const tier1Base = Math.min(grossKes, PAYSLIP_RATES.nssfTier1CapKes);
-  const tier2Base = Math.max(
-    0,
-    Math.min(grossKes, PAYSLIP_RATES.nssfTier2CapKes) - PAYSLIP_RATES.nssfTier1CapKes,
-  );
-  const nssfTier1Kes = round2(tier1Base * PAYSLIP_RATES.nssfRate);
-  const nssfTier2Kes = round2(tier2Base * PAYSLIP_RATES.nssfRate);
-  const nssfTotalKes = round2(nssfTier1Kes + nssfTier2Kes);
-
-  const shaKes = round2(grossKes * PAYSLIP_RATES.shaRate);
-  const housingLevyKes = round2(grossKes * PAYSLIP_RATES.housingLevyRate);
-
-  const taxablePayKes = Math.max(0, round2(grossKes - nssfTotalKes - shaKes - housingLevyKes));
-
-  let remaining = taxablePayKes;
-  let grossTax = 0;
-  const bandBreakdown: PayeBandBreakdown[] = [];
-
-  for (const band of PAYE_BANDS) {
-    if (remaining <= 0) break;
-    const slice = band.limitKes === Infinity ? remaining : Math.min(remaining, band.limitKes);
-    const taxKes = round2(slice * band.rate);
-    grossTax = round2(grossTax + taxKes);
-    bandBreakdown.push({
-      label: band.label,
-      rate: band.rate,
-      taxableSliceKes: round2(slice),
-      taxKes,
-    });
-    remaining = round2(remaining - slice);
-  }
-
-  const personalReliefKes = taxablePayKes > 0 ? PAYSLIP_RATES.personalReliefKes : 0;
-  const payeNetKes = Math.max(0, round2(grossTax - personalReliefKes));
-  const totalDeductionsKes = round2(nssfTotalKes + shaKes + housingLevyKes + payeNetKes);
-  const netPayKes = Math.max(0, round2(grossKes - totalDeductionsKes));
-  const effectiveDeductionPct = grossKes > 0 ? round2((totalDeductionsKes / grossKes) * 100) : 0;
-
-  return {
-    grossKes,
-    nssfTier1Kes,
-    nssfTier2Kes,
-    nssfTotalKes,
-    shaKes,
-    housingLevyKes,
-    taxablePayKes,
-    payeBeforeReliefKes: grossTax,
-    personalReliefKes,
-    payeNetKes,
-    totalDeductionsKes,
-    netPayKes,
-    effectiveDeductionPct,
-    bandBreakdown,
-  };
-}
-
-export function computeKplcFuelCharge(kwh: number): number {
-  const safe = Number.isFinite(kwh) ? Math.max(0, kwh) : 0;
-  return round2(safe * KPLC_FUEL_CHARGE.ratePerKwhKes);
-}
-
 export const VERDICT_HEX: Record<Verdict, string> = {
   Supported: '#1F6B45',
   Contradicted: '#8C2D19',
@@ -128,24 +35,11 @@ export const VERDICT_HEX: Record<Verdict, string> = {
   'On the Record': '#0A6C74',
 };
 
-export type ComposerMode = 'CHECK' | 'LOOK UP' | 'COMPUTE' | 'EXPLAIN';
+export type ComposerMode = 'CHECK' | 'LOOK UP' | 'EXPLAIN';
 
 export function detectComposerMode(rawQuery: string): ComposerMode {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return 'CHECK';
-  if (
-    q.includes('salary') ||
-    q.includes('payslip') ||
-    q.includes('paye') ||
-    q.includes('nssf') ||
-    q.includes('sha') ||
-    q.includes('kwh') ||
-    q.includes('mshahara') ||
-    q.includes('calculate') ||
-    q.includes('compute')
-  ) {
-    return 'COMPUTE';
-  }
   if (
     q.startsWith('why') ||
     q.startsWith('how does') ||
@@ -171,8 +65,6 @@ export function detectComposerMode(rawQuery: string): ComposerMode {
 export type QueryRouteResult =
   | { kind: 'hero'; specimenId: string }
   | { kind: 'county'; countyCode: string }
-  | { kind: 'payslip'; parsedGrossKes?: number }
-  | { kind: 'kplc'; parsedKwh?: number }
   | { kind: 'abstain'; refusalId?: string; customQuery: string };
 
 export function matchQueryToRealRoute(rawQuery: string): QueryRouteResult {
@@ -191,45 +83,6 @@ export function matchQueryToRealRoute(rawQuery: string): QueryRouteResult {
   }
   if (q.includes('whatsapp') || q.includes('viral') || q.includes('state house') || q.includes('payout')) {
     return { kind: 'abstain', refusalId: 'abstain-viral-social-claim', customQuery: trimmed };
-  }
-
-  // Payslip / statutory arithmetic
-  if (
-    q.includes('salary') ||
-    q.includes('payslip') ||
-    q.includes('paye') ||
-    q.includes('sha') ||
-    q.includes('shif') ||
-    q.includes('housing levy') ||
-    q.includes('nssf') ||
-    q.includes('net pay') ||
-    q.includes('take home') ||
-    q.includes('mshahara') ||
-    q.includes('makato')
-  ) {
-    const cleaned = trimmed.replace(/,/g, '');
-    const kMatch = cleaned.match(/\b(\d{2,3})\s*k\b/i);
-    const numMatch = cleaned.match(/\b(\d{5,6})\b/);
-    let parsedGrossKes: number | undefined;
-    if (kMatch) {
-      const val = Number(kMatch[1]) * 1000;
-      if (val >= PAYSLIP_RATES.minGrossKes && val <= PAYSLIP_RATES.maxGrossKes) {
-        parsedGrossKes = val;
-      }
-    } else if (numMatch) {
-      const val = Number(numMatch[1]);
-      if (val >= PAYSLIP_RATES.minGrossKes && val <= PAYSLIP_RATES.maxGrossKes) {
-        parsedGrossKes = val;
-      }
-    }
-    return { kind: 'payslip', parsedGrossKes };
-  }
-
-  // KPLC fuel energy cost charge compute
-  if ((q.includes('kplc') || q.includes('token') || q.includes('units')) && q.match(/\d+/)) {
-    const kwhMatch = q.match(/(\d{2,4})\s*kwh/);
-    const num = kwhMatch ? Number(kwhMatch[1]) : undefined;
-    return { kind: 'kplc', parsedKwh: num };
   }
 
   // Hero 3 verified specimens

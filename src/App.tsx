@@ -7,7 +7,6 @@ import { ClosingColophon } from './components/ClosingColophon';
 import { CountyFiscalAtlas } from './components/CountyFiscalAtlas';
 import { HeroProofStage } from './components/HeroProofStage';
 import { ManifestoStrip } from './components/ManifestoStrip';
-import { PayslipCalculator } from './components/PayslipCalculator';
 import {
   MobileClaimDeskDialog,
   ScanLoupeDialog,
@@ -17,11 +16,10 @@ import { RegistryAccessFaq } from './components/RegistryAccessFaq';
 import { COUNTY_FISCAL_RECORDS } from './data/countyOagData';
 import { UI_COPY, type UiLang } from './data/i18nCopy';
 import {
-  PAYSLIP_RATES,
   REAL_HERO_SPECIMENS,
   type RealHeroSpecimen,
 } from './data/realLandingData';
-import { formatKes, matchQueryToRealRoute } from './utils/civicMath';
+import { matchQueryToRealRoute } from './utils/civicMath';
 import { useFidelityTier } from './utils/fidelity';
 import { useTheme } from './utils/theme';
 
@@ -73,9 +71,6 @@ export function App() {
   const [activeRefusalId, setActiveRefusalId] = useState<string>('abstain-epra-next-month');
   const [customRefusalQuery, setCustomRefusalQuery] = useState<string | null>(null);
 
-  const [moneyTab, setMoneyTab] = useState<'payslip' | 'kplc'>('payslip');
-  const [grossSalaryKes, setGrossSalaryKes] = useState<number>(PAYSLIP_RATES.defaultGrossKes);
-  const [kplcKwh, setKplcKwh] = useState<number>(100);
   const [activeRegistryId, setActiveRegistryId] = useState<string>('oag');
 
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
@@ -101,7 +96,7 @@ export function App() {
 
   // Active-section scroll-spy for masthead nav + hairline reading progress bar
   useEffect(() => {
-    const sectionIds = ['the-record', 'county-atlas', 'not-in-the-record', 'statutory-math'];
+    const sectionIds = ['the-record', 'county-atlas', 'not-in-the-record', 'registries'];
     const els = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -225,23 +220,6 @@ export function App() {
         return;
       }
 
-      if (route.kind === 'payslip') {
-        setMoneyTab('payslip');
-        const nextGross = route.parsedGrossKes ?? grossSalaryKes;
-        if (route.parsedGrossKes) setGrossSalaryKes(route.parsedGrossKes);
-        setRouteNotice(copy.routeNoticePayslip(`KES ${formatKes(nextGross, false)}`));
-        scrollToSection('statutory-math');
-        return;
-      }
-
-      if (route.kind === 'kplc') {
-        setMoneyTab('kplc');
-        if (route.parsedKwh) setKplcKwh(Math.min(1500, Math.max(10, route.parsedKwh)));
-        setRouteNotice(copy.routeNoticeKplc);
-        scrollToSection('statutory-math');
-        return;
-      }
-
       // Honest abstention route
       if (route.refusalId) {
         setActiveRefusalId(route.refusalId);
@@ -252,7 +230,7 @@ export function App() {
       setRouteNotice(copy.routeNoticeAbstain);
       scrollToSection('not-in-the-record');
     },
-    [checksRemaining, copy, decrementCheck, grossSalaryKes, lang, scrollToSection],
+    [checksRemaining, copy, decrementCheck, lang, scrollToSection],
   );
 
   const handleMobileAskClick = () => {
@@ -278,7 +256,7 @@ export function App() {
     { id: 'the-record', label: copy.navItems[0] },
     { id: 'county-atlas', label: copy.navItems[1] },
     { id: 'not-in-the-record', label: copy.navItems[2] },
-    { id: 'statutory-math', label: copy.navItems[3] },
+    { id: 'registries', label: copy.navItems[3] },
   ];
 
   return (
@@ -453,18 +431,6 @@ export function App() {
                 setCustomRefusalQuery(null);
               }}
               customQuery={customRefusalQuery}
-              isLite={isLite}
-            />
-
-            <PayslipCalculator
-              copy={copy}
-              lang={lang}
-              activeTab={moneyTab}
-              onChangeTab={setMoneyTab}
-              grossSalaryKes={grossSalaryKes}
-              onChangeGrossSalary={setGrossSalaryKes}
-              kplcKwh={kplcKwh}
-              onChangeKplcKwh={setKplcKwh}
               isLite={isLite}
             />
 
