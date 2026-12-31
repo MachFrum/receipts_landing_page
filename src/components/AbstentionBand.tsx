@@ -122,6 +122,8 @@ export function AbstentionBand({
           src="/media/textures/obsidian-darkroom.webp"
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.16] select-none"
         />

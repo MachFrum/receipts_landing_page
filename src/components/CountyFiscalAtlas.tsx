@@ -132,6 +132,17 @@ export function CountyFiscalAtlas({
   const lastExternalCodeRef = useRef<string>(selectedCountyCode);
   const overlayTimerRef = useRef<number | null>(null);
   const handleTapRef = useRef<(code: string | null, shiftKey?: boolean) => void>(() => {});
+  const [shouldMount3D, setShouldMount3D] = useState(false);
+  const latestSceneStateRef = useRef({
+    selectedCode: null as string | null,
+    compareA: null as string | null,
+    compareB: null as string | null,
+    compareArmed: false,
+    heightMetric: 'rate' as const,
+    legendFilter: 'all' as LegendFilter,
+    focusCamera: false,
+    theme: (isDark ? 'dark' : 'light') as 'light' | 'dark',
+  });
 
   const [frameSize, setFrameSize] = useState({ w: 900, h: 540 });
 
@@ -304,7 +315,44 @@ export function CountyFiscalAtlas({
     onSelectCounty(code);
   };
 
-  // Dynamically import & mount Three.js relief plinth strictly on capable tier
+  // Keep latest scene state in a ref so deferred 3D mount receives fresh props
+  latestSceneStateRef.current = {
+    selectedCode: countyACode,
+    compareA: compareArmed || Boolean(countyBCode) ? countyACode : null,
+    compareB: countyBCode,
+    compareArmed,
+    heightMetric: 'rate',
+    legendFilter,
+    focusCamera: false,
+    theme: isDark ? 'dark' : 'light',
+  };
+
+  // Defer downloading & mounting the Three.js 3D scene until the atlas nears the viewport
+  useEffect(() => {
+    if (effectiveMode !== '3d' || shouldMount3D) return;
+    if (focusRequestSeq > 0) {
+      setShouldMount3D(true);
+      return;
+    }
+    const target = mapFrameRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      setShouldMount3D(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldMount3D(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    io.observe(target);
+    return () => io.disconnect();
+  }, [effectiveMode, shouldMount3D, focusRequestSeq]);
+
+  // Dynamically import & mount Three.js relief plinth strictly on capable tier when near viewport
   useEffect(() => {
     if (effectiveMode !== '3d') {
       sceneCtrlRef.current?.dispose();
@@ -313,6 +361,7 @@ export function CountyFiscalAtlas({
       setArcPeak(null);
       return;
     }
+    if (!shouldMount3D) return;
     const mountEl = canvasMountRef.current;
     if (!mountEl) return;
 
@@ -339,14 +388,8 @@ export function CountyFiscalAtlas({
         },
       );
       sceneCtrlRef.current.updateState({
-        selectedCode: countyACode,
-        compareA: compareArmed || Boolean(countyBCode) ? countyACode : null,
-        compareB: countyBCode,
-        compareArmed,
-        heightMetric: 'rate',
-        legendFilter,
-        focusCamera: false,
-        theme: isDark ? 'dark' : 'light',
+        ...latestSceneStateRef.current,
+        focusCamera: Boolean(latestSceneStateRef.current.selectedCode),
       });
     });
 
@@ -355,8 +398,7 @@ export function CountyFiscalAtlas({
       sceneCtrlRef.current?.dispose();
       sceneCtrlRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveMode]);
+  }, [effectiveMode, shouldMount3D]);
 
   // Keep 3D highlights, locked County A, pair arc, legend spotlight & theme in sync
   useEffect(() => {

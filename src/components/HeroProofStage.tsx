@@ -305,6 +305,7 @@ export function HeroProofStage({
           src="/media/textures/sunlit-paper.webp"
           alt=""
           aria-hidden="true"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.22] mix-blend-multiply select-none"
         />
@@ -492,6 +493,7 @@ export function HeroProofStage({
                       src="/media/textures/sunlit-paper.webp"
                       alt=""
                       aria-hidden="true"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.4] mix-blend-multiply select-none"
                     />

@@ -204,10 +204,11 @@ function NoiseScene({
         r="4.2"
         fill={crossedOut ? p.inkMuted : p.seal}
         fillOpacity={crossedOut ? 0.35 : 0.85}
+        initial={{ scale: 1, opacity: 1 }}
         animate={
           active && !isLite
             ? { scale: [0.8, 1.35, 0.9, 1.15, 0.8], opacity: [0.7, 1, 0.75, 1, 0.7] }
-            : { scale: 1 }
+            : { scale: 1, opacity: 1 }
         }
         transition={{ duration: 1.5, repeat: active && !isLite ? Infinity : 0 }}
       />
@@ -296,6 +297,7 @@ function DigScene({
         height="11"
         rx="2"
         fill={p.highlight}
+        initial={{ opacity: 0.78 }}
         animate={active && !isLite ? { opacity: [0.25, 0.95, 0.35, 1] } : { opacity: 0.78 }}
         transition={{ duration: 1.5, repeat: active && !isLite ? Infinity : 0 }}
       />
@@ -306,6 +308,11 @@ function DigScene({
       {/* Flipping page 1: GAZETTE */}
       <m.g
         style={{ originX: '70px', originY: '112px' }}
+        initial={
+          isLite
+            ? { rotate: -22, x: -12, y: -4, opacity: 0.76 }
+            : { rotate: -14, x: -6, y: -2, opacity: 0.9 }
+        }
         animate={
           isLite
             ? { rotate: -22, x: -12, y: -4, opacity: 0.76 }
@@ -340,6 +347,11 @@ function DigScene({
       {/* Flipping page 2: HANSARD */}
       <m.g
         style={{ originX: '166px', originY: '112px' }}
+        initial={
+          isLite
+            ? { rotate: 18, x: 12, y: -6, opacity: 0.68 }
+            : { rotate: 9, x: 3, y: -2, opacity: 0.85 }
+        }
         animate={
           isLite
             ? { rotate: 18, x: 12, y: -6, opacity: 0.68 }
@@ -442,7 +454,8 @@ function DigScene({
         cy="44"
         r="2.4"
         fill={p.brass}
-        animate={active && !isLite ? { y: [0, -10, 0], opacity: [0.25, 0.9, 0.25] } : { opacity: 0.4 }}
+        initial={{ y: 0, opacity: 0.4 }}
+        animate={active && !isLite ? { y: [0, -10, 0], opacity: [0.25, 0.9, 0.25] } : { y: 0, opacity: 0.4 }}
         transition={{ duration: 1.3, repeat: active && !isLite ? Infinity : 0 }}
       />
       <circle cx="196" cy="54" r="1.9" fill={p.inkMuted} fillOpacity="0.4" />
@@ -617,6 +630,7 @@ function ReceiptScene({
       {/* Joyful forest-green checkmark sparkle bursts when stamped */}
       <m.g
         style={{ originX: '196px', originY: '36px' }}
+        initial={{ scale: isLite ? 1 : 0.7, opacity: isLite ? 0.9 : 0.35 }}
         animate={
           active && !isLite
             ? { scale: [0, 1.3, 0.9, 1.1], opacity: [0, 1, 0.72, 1] }
@@ -631,7 +645,8 @@ function ReceiptScene({
         cy="34"
         r="3"
         fill={p.green}
-        animate={active && !isLite ? { scale: [0, 1.3, 0.9], opacity: [0, 0.92, 0.58] } : { opacity: 0.35 }}
+        initial={{ scale: 1, opacity: 0.35 }}
+        animate={active && !isLite ? { scale: [0, 1.3, 0.9], opacity: [0, 0.92, 0.58] } : { scale: 1, opacity: 0.35 }}
         transition={{ duration: 0.5, delay: active ? 0.6 : 0 }}
       />
       <m.circle
@@ -639,7 +654,8 @@ function ReceiptScene({
         cy="64"
         r="2.2"
         fill={p.brass}
-        animate={active && !isLite ? { y: [5, -5, 0], opacity: [0, 0.9, 0.6] } : { opacity: 0.35 }}
+        initial={{ y: 0, opacity: 0.35 }}
+        animate={active && !isLite ? { y: [5, -5, 0], opacity: [0, 0.9, 0.6] } : { y: 0, opacity: 0.35 }}
         transition={{ duration: 0.6, delay: active ? 0.62 : 0 }}
       />
     </g>
