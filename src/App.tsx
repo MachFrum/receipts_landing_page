@@ -80,6 +80,7 @@ export function App() {
   const [atlasDialogOpen, setAtlasDialogOpen] = useState(false);
   const [colophonDialogOpen, setColophonDialogOpen] = useState(false);
   const [activeNavId, setActiveNavId] = useState<string>('the-record');
+  const [showFloatingAsk, setShowFloatingAsk] = useState(false);
 
   const inlineInputRef = useRef<HTMLTextAreaElement | null>(null);
   const progressBarRef = useRef<HTMLSpanElement | null>(null);
@@ -126,6 +127,12 @@ export function App() {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const frac = Math.max(0, Math.min(1, window.scrollY / maxScroll));
       bar.style.transform = `scaleX(${frac})`;
+
+      const folioEl = document.getElementById('hero-folio-stack');
+      if (folioEl) {
+        const passed = folioEl.getBoundingClientRect().bottom <= 72;
+        setShowFloatingAsk((prev) => (prev === passed ? prev : passed));
+      }
     };
 
     const onScroll = () => {
@@ -234,14 +241,6 @@ export function App() {
   );
 
   const handleMobileAskClick = () => {
-    if (window.scrollY < 420 && inlineInputRef.current) {
-      inlineInputRef.current.focus();
-      inlineInputRef.current.scrollIntoView({
-        behavior: isLite ? 'auto' : 'smooth',
-        block: 'center',
-      });
-      return;
-    }
     setMobileDeskOpen(true);
   };
 
@@ -387,7 +386,7 @@ export function App() {
           </header>
 
           {/* 7-Section Broadside Archive */}
-          <main className="pb-[88px] md:pb-0">
+          <main className="pb-[88px] xl:pb-0">
             <HeroProofStage
               copy={copy}
               lang={lang}
@@ -450,22 +449,28 @@ export function App() {
             />
           </main>
 
-          {/* Single Mobile Bottom Pill (<768px only; hidden whenever a dialog is open) */}
-          {!anyDialogOpen && (
-            <div
-              className="fixed right-0 left-0 z-30 flex justify-center md:hidden"
-              style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
-            >
-              <button
-                type="button"
-                onClick={handleMobileAskClick}
-                className="font-mono-tech mobile-ask-pill min-h-[48px] cursor-pointer rounded-full border border-[#0E1013] bg-[#8C2D19] px-6 text-[13px] font-semibold tracking-[0.02em] text-[#FDFBF7] hover:bg-[#641E10]"
-                style={{ boxShadow: '0 2px 0 rgba(14, 16, 19, 0.35)' }}
+          {/* Floating Ask pill (mobile + tablet; appears smoothly only after scrolling past the hero folio card) */}
+          <AnimatePresence>
+            {!anyDialogOpen && showFloatingAsk && (
+              <m.div
+                key="floating-ask-pill"
+                initial={isLite ? false : { opacity: 0, y: 18, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={isLite ? undefined : { opacity: 0, y: 14, scale: 0.96 }}
+                transition={{ duration: isLite ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-none fixed right-0 left-0 z-30 flex justify-center xl:hidden"
+                style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
               >
-                {copy.mobileAskPill}
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={handleMobileAskClick}
+                  className="font-mono-tech mobile-ask-pill pointer-events-auto inline-flex min-h-[48px] cursor-pointer items-center rounded-full px-6 text-[13px] font-semibold tracking-[0.02em]"
+                >
+                  <span>{copy.mobileAskPill}</span>
+                </button>
+              </m.div>
+            )}
+          </AnimatePresence>
 
           {/* Overlays */}
           <TearOffLightbox

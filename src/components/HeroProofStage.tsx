@@ -441,7 +441,10 @@ export function HeroProofStage({
             </div>
 
             {/* Physical Stacked Cardstock Wrapper (Front straight, back sheets fanned from bottom-left; extra clickable fan on desktop) */}
-            <div className="relative pt-7 pr-8 pb-2 sm:pt-16 sm:pr-14 sm:pb-3 lg:pt-[98px] lg:pr-16 lg:pb-3">
+            <div
+              id="hero-folio-stack"
+              className="relative pt-7 pr-8 pb-2 sm:pt-16 sm:pr-14 sm:pb-3 lg:pt-[98px] lg:pr-16 lg:pb-3"
+            >
               {/* Peeking sheet +2 (slightly more tilted, fans furthest out at top-right) */}
               <button
                 type="button"
